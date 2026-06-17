@@ -1,0 +1,9 @@
+GCD 数据版本信息
+==================
+来源: Zadig/data/ (D:\26er\Zadig\data\)
+拷贝日期: 2026-03-23
+文件清单:
+  - icd10_to_dip.json (ICD-10 → DIP 组映射)
+  - dip_index.json (DIP 组元数据索引)
+  - routes/ (临床路径 JSON 文件)
+  - ../icd10_dict.xlsx (ICD-10 字典, 存放于 base_db/ 根目录)

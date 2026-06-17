@@ -1,0 +1,2498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GdParse - 指南解析工作站</title>
+  <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dagre@0.8.5/dist/dagre.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
+  <style>
+    :root {
+      --bg: #f5f6fa; --card-bg: #fff; --text: #2c3e50; --text-light: #7f8c8d;
+      --border: #e1e8ed; --green: #27ae60; --green-bg: #d4efdf;
+      --yellow: #f39c12; --yellow-bg: #fdebd0; --red: #e74c3c; --red-bg: #fadbd8;
+      --primary: #3498db; --primary-bg: #d6eaf8; --gray: #95a5a6; --gray-bg: #eaeded;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.6;
+      overflow: hidden; height: 100vh;
+    }
+
+    /* 登录页 */
+    .login-page {
+      display: flex; align-items: center; justify-content: center;
+      height: 100vh; background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%);
+    }
+    .login-box {
+      background: #fff; border-radius: 12px; padding: 40px 36px; width: 380px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    }
+    .login-box h2 { text-align: center; margin-bottom: 8px; font-size: 22px; }
+    .login-box .subtitle { text-align: center; color: var(--text-light); font-size: 13px; margin-bottom: 24px; }
+    .login-box .form-group { margin-bottom: 16px; }
+    .login-box .form-group label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+    .login-box .form-group input {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 14px; font-family: inherit;
+    }
+    .login-box .form-group input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-bg); }
+    .login-box .login-btn {
+      width: 100%; padding: 10px; background: var(--primary); color: #fff;
+      border: none; border-radius: 8px; font-size: 15px; cursor: pointer; font-weight: 500;
+    }
+    .login-box .login-btn:hover { opacity: 0.9; }
+    .login-box .login-error { color: var(--red); font-size: 13px; margin-top: 8px; text-align: center; display: none; }
+
+    /* 导航栏 */
+    .navbar {
+      background: #2c3e50; color: #fff; padding: 10px 20px;
+      display: flex; align-items: center; gap: 16px; height: 44px; flex-shrink: 0;
+    }
+    .navbar h1 { font-size: 16px; font-weight: 600; }
+    .navbar .version { font-size: 11px; opacity: 0.7; }
+    .navbar a { color: #ecf0f1; text-decoration: none; font-size: 13px; cursor: pointer; }
+    .navbar a:hover { text-decoration: underline; }
+    .navbar .spacer { flex: 1; }
+    .navbar .nav-btn {
+      background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3);
+      color: #fff; padding: 4px 12px; border-radius: 4px; font-size: 12px; cursor: pointer;
+    }
+    .navbar .nav-btn:hover { background: rgba(255,255,255,0.25); }
+    .navbar .user-info { font-size: 12px; opacity: 0.8; }
+    .navbar .logout-btn {
+      background: none; border: 1px solid rgba(255,255,255,0.3); color: #fff;
+      padding: 2px 8px; border-radius: 4px; font-size: 11px; cursor: pointer;
+    }
+    .navbar .logout-btn:hover { background: rgba(255,0,0,0.2); }
+
+    /* 首页 */
+    .home { padding: 40px 24px; max-width: 900px; margin: 0 auto; overflow-y: auto; height: calc(100vh - 44px); }
+    .home h2 { font-size: 24px; margin-bottom: 24px; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    .guide-card {
+      background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 20px; cursor: pointer; transition: box-shadow 0.2s, transform 0.2s;
+    }
+    .guide-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); transform: translateY(-2px); }
+    .guide-card h3 { font-size: 18px; margin-bottom: 8px; }
+    .guide-card .meta { font-size: 13px; color: var(--text-light); }
+    .guide-card .stats { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+    .guide-card .stat {
+      background: var(--primary-bg); color: var(--primary);
+      padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 500;
+    }
+    .guide-card { position: relative; }
+    .guide-card .card-delete-btn {
+      position: absolute; top: 8px; right: 8px; background: none; border: none;
+      color: var(--text-light); cursor: pointer; font-size: 16px; padding: 4px 8px;
+      border-radius: 4px; opacity: 0; transition: opacity 0.2s;
+    }
+    .guide-card:hover .card-delete-btn { opacity: 1; }
+    .guide-card .card-delete-btn:hover { color: var(--red); background: var(--red-bg); }
+    .card-title-row { display: flex; align-items: center; gap: 6px; }
+    .card-title-row h3 { flex: 1; margin-bottom: 8px; }
+    .card-rename-btn {
+      cursor: pointer; font-size: 14px; color: var(--text-light); opacity: 0;
+      transition: opacity 0.2s; padding: 2px 4px; border-radius: 3px;
+    }
+    .guide-card:hover .card-rename-btn { opacity: 1; }
+    .card-rename-btn:hover { color: var(--primary); background: var(--primary-bg); }
+    .card-rename-input {
+      font-size: 16px; font-weight: 600; border: 1px solid var(--primary); border-radius: 4px;
+      padding: 2px 6px; outline: none; width: 100%; margin-bottom: 8px;
+    }
+    .home-controls {
+      display: flex; gap: 12px; margin-bottom: 20px; align-items: center; flex-wrap: wrap;
+    }
+    .home-search {
+      flex: 1; min-width: 200px; padding: 8px 14px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 14px; outline: none;
+    }
+    .home-search:focus { border-color: var(--primary); }
+    .sort-btn {
+      padding: 6px 14px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--card-bg); cursor: pointer; font-size: 13px; color: var(--text);
+    }
+    .sort-btn.active { border-color: var(--primary); color: var(--primary); background: var(--primary-bg); }
+    .no-match-hint {
+      color: var(--text-light); text-align: center; padding: 40px; grid-column: 1 / -1;
+    }
+
+    /* 详情页 */
+    .detail { display: flex; flex-direction: column; height: calc(100vh - 44px); overflow: hidden; }
+
+    .toolbar {
+      padding: 10px 20px; background: var(--card-bg); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0;
+    }
+    .back-btn {
+      background: none; border: 1px solid var(--border); border-radius: 6px;
+      padding: 4px 10px; cursor: pointer; font-size: 13px;
+    }
+    .back-btn:hover { background: var(--border); }
+    .toolbar h2 { font-size: 16px; margin-right: auto; }
+    .stat-pill {
+      font-size: 12px; padding: 3px 10px; border-radius: 12px;
+      background: var(--primary-bg); color: var(--primary); font-weight: 500;
+    }
+    .action-btn {
+      border: 1px solid var(--border); background: var(--card-bg); padding: 4px 12px;
+      border-radius: 6px; cursor: pointer; font-size: 12px; transition: all 0.15s;
+    }
+    .action-btn:hover { background: var(--bg); }
+    .action-btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .action-btn.primary:hover { opacity: 0.9; }
+    .action-btn.success { background: var(--green); color: #fff; border-color: var(--green); }
+
+    /* 控制栏 */
+    .control-bar {
+      padding: 8px 20px; background: var(--card-bg); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+    }
+    .control-bar label { font-size: 13px; font-weight: 500; }
+    .filter-btn {
+      border: 1px solid var(--border); background: var(--card-bg); padding: 3px 12px;
+      border-radius: 14px; cursor: pointer; font-size: 12px; transition: all 0.15s;
+    }
+    .filter-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .filter-btn:hover:not(.active) { background: var(--bg); }
+    .legend-sep { margin-left: auto; }
+    .legend-item { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--text-light); }
+    .legend-dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+    .undo-info { font-size: 11px; color: var(--text-light); }
+
+    /* Tab 切换按钮组 */
+    .view-tabs {
+      padding: 0 20px; background: var(--card-bg); border-bottom: 1px solid var(--border);
+      display: flex; gap: 0; flex-shrink: 0;
+    }
+    .view-tab {
+      padding: 8px 20px; font-size: 13px; font-weight: 500; cursor: pointer;
+      border: none; background: none; color: var(--text-light);
+      border-bottom: 2px solid transparent; transition: all 0.15s;
+    }
+    .view-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .view-tab:hover:not(.active) { color: var(--text); }
+
+    /* 医保层级视图 */
+    #insurance-view {
+      flex: 1; overflow-y: auto; padding: 16px 20px; background: var(--bg); display: none;
+    }
+    .ins-toolbar {
+      display: flex; gap: 8px; margin-bottom: 12px; align-items: center;
+    }
+    .ins-toolbar .ins-count { font-size: 13px; color: var(--text-light); margin-right: auto; }
+    .ins-table {
+      width: 100%; border-collapse: collapse; background: var(--card-bg);
+      border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+      font-size: 12px;
+    }
+    .ins-table th {
+      background: #f8f9fa; padding: 8px 10px; text-align: left;
+      font-weight: 600; border-bottom: 2px solid var(--border);
+      white-space: nowrap; position: sticky; top: 0;
+    }
+    .ins-table td {
+      padding: 6px 10px; border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .ins-table tr:hover td { background: var(--primary-bg); }
+    .ins-table .code-cell { font-family: monospace; white-space: nowrap; }
+    .ins-table .conf-cell {
+      font-family: monospace; text-align: right; font-weight: 600; white-space: nowrap;
+    }
+    .ins-table .conf-cell.conf-high   { color: #27ae60; }
+    .ins-table .conf-cell.conf-medium { color: #d68910; }
+    .ins-table .conf-cell.conf-low    { color: #c0392b; }
+    .ins-table .conf-cell.conf-na     { color: var(--text-light); font-weight: 400; }
+    .ins-table select {
+      padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px;
+      font-size: 12px; cursor: pointer;
+    }
+    .ins-empty {
+      text-align: center; padding: 40px; color: var(--text-light); font-size: 14px;
+    }
+    /* 医保表 v3.10: 路径类型列 + 手术本体星标 + legacy 标记 */
+    .ins-table .path-cell {
+      white-space: nowrap; width: 90px; font-size: 12px;
+    }
+    .surgical-body-star {
+      color: #d4a017; font-weight: 700; margin-right: 2px;
+    }
+    .legacy-marker {
+      display: inline-block; margin-left: 4px; font-size: 10px;
+      background: #f1c40f; color: #7f5a00; border-radius: 4px;
+      padding: 0 4px; cursor: help; font-weight: 700;
+    }
+    .ins-toolbar select#insPathFilter {
+      padding: 4px 8px; font-size: 12px;
+      border: 1px solid var(--border); border-radius: 4px; cursor: pointer;
+    }
+
+    /* 指南原文 Tab (v3.10) */
+    #source-view {
+      flex: 1; overflow-y: auto; background: var(--bg); display: none; flex-direction: column;
+    }
+    .source-toolbar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 8px 14px; background: var(--card-bg, #fff);
+      border-bottom: 1px solid var(--border, #ddd); font-size: 13px;
+      position: sticky; top: 0; z-index: 5;
+    }
+    .source-toolbar input#sourceSearchInput {
+      flex: 1; max-width: 360px;
+      padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px;
+    }
+    .source-toolbar .src-count { color: var(--text-light); min-width: 70px; font-size: 12px; }
+    .source-toolbar .src-meta { color: var(--text-light); font-size: 12px; margin-left: auto; }
+    .source-toolbar button {
+      padding: 3px 8px; border: 1px solid var(--border); background: #f7f7f7;
+      border-radius: 4px; cursor: pointer; font-size: 12px;
+    }
+    .source-toolbar button:hover { background: var(--primary-bg); }
+    .source-toolbar .src-hint { color: var(--text-light); font-size: 11px; }
+    #source-text {
+      flex: 1; overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap; word-break: break-word;
+      padding: 16px 20px; margin: 0;
+      font-size: 13px; line-height: 1.7;
+      background: var(--card-bg, #fff);
+    }
+    #source-text mark { background: yellow; color: inherit; padding: 0; }
+    #source-text mark.active {
+      background: orange; outline: 2px solid #c0392b; outline-offset: -1px;
+    }
+    .src-empty {
+      padding: 40px; text-align: center; color: var(--text-light); font-size: 14px;
+    }
+
+    /* 树视图 Ctrl+F 搜索条 */
+    .tree-search-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 12px; background: var(--card-bg, #fff);
+      border-bottom: 1px solid var(--border, #ddd); font-size: 13px;
+    }
+    .tree-search-bar input {
+      flex: 1; max-width: 320px;
+      padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px;
+      font-size: 13px;
+    }
+    .tree-search-bar .ts-count { color: var(--text-light); min-width: 60px; }
+    .tree-search-bar button {
+      padding: 3px 8px; border: 1px solid var(--border); background: #f7f7f7;
+      border-radius: 4px; cursor: pointer; font-size: 12px;
+    }
+    .tree-search-bar button:hover { background: var(--primary-bg); }
+    .tree-search-bar .ts-hint { color: var(--text-light); font-size: 11px; }
+
+    /* Cytoscape 画布 */
+    #cy {
+      flex: 1; background: #eef1f5; position: relative;
+    }
+
+    /* 右键菜单 */
+    .ctx-menu {
+      display: none; position: fixed; background: var(--card-bg); border: 1px solid var(--border);
+      border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 200;
+      min-width: 150px; padding: 4px 0;
+    }
+    .ctx-menu.open { display: block; }
+    .ctx-menu-item {
+      padding: 6px 14px; font-size: 13px; cursor: pointer;
+    }
+    .ctx-menu-item:hover { background: var(--primary-bg); }
+    .ctx-menu-item.danger { color: var(--red); }
+    .ctx-menu-sep { height: 1px; background: var(--border); margin: 4px 0; }
+
+    /* 弹窗 */
+    .modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      background: rgba(0,0,0,0.4); z-index: 300; align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--card-bg); border-radius: 10px; padding: 24px;
+      width: 480px; max-width: 90vw; max-height: 80vh; overflow-y: auto;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    }
+    .modal h3 { font-size: 16px; margin-bottom: 16px; }
+    .modal .form-group { margin-bottom: 12px; }
+    .modal .form-group label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+    .modal .form-group input, .modal .form-group select, .modal .form-group textarea {
+      width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;
+      font-size: 13px; font-family: inherit;
+    }
+    .modal .form-group textarea { resize: vertical; min-height: 60px; }
+    .modal .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+    .modal .form-actions button { padding: 6px 16px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+    .modal .btn-cancel { background: var(--card-bg); border: 1px solid var(--border); }
+    .modal .btn-ok { background: var(--primary); color: #fff; border: none; }
+    .modal .btn-danger { background: var(--red); color: #fff; border: none; }
+
+    /* 联想下拉 */
+    .suggest-wrap { position: relative; }
+    .suggest-list {
+      display: none; position: absolute; top: 100%; left: 0; width: 100%;
+      max-height: 200px; overflow-y: auto; background: var(--card-bg);
+      border: 1px solid var(--border); border-radius: 0 0 6px 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1); z-index: 400;
+    }
+    .suggest-list.open { display: block; }
+    .suggest-item {
+      padding: 6px 10px; font-size: 12px; cursor: pointer;
+      display: flex; justify-content: space-between;
+    }
+    .suggest-item:hover { background: var(--primary-bg); }
+    .suggest-item .code { color: var(--text-light); font-family: monospace; }
+
+    /* 溯源侧边面板 */
+    .trace-overlay {
+      display: none; position: fixed; top: 0; right: 0; width: 400px; height: 100vh;
+      background: var(--card-bg); border-left: 1px solid var(--border);
+      box-shadow: -4px 0 16px rgba(0,0,0,0.1); z-index: 100; overflow-y: auto;
+    }
+    .trace-overlay.open { display: block; }
+    .trace-header {
+      padding: 14px 20px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; background: var(--card-bg);
+    }
+    .trace-header h3 { font-size: 15px; }
+    .trace-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-light); }
+    .trace-body { padding: 14px 20px; }
+    .trace-meta { margin-bottom: 14px; }
+    .trace-meta p { margin-bottom: 4px; font-size: 13px; }
+    .trace-meta .tag {
+      display: inline-block; padding: 2px 8px; border-radius: 10px;
+      font-size: 11px; font-weight: 500; margin-right: 4px;
+    }
+    .trace-meta .tag.svc { background: var(--primary-bg); color: var(--primary); }
+    .trace-meta .tag.med { background: #e8daef; color: #8e44ad; }
+    .trace-code-list { list-style: none; }
+    .trace-code-list li {
+      padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 13px;
+      display: flex; justify-content: space-between; gap: 8px;
+    }
+    .trace-code-list li.current { background: var(--green-bg); font-weight: 600; border-radius: 4px; }
+    .trace-code-list .code { font-family: monospace; color: var(--text-light); white-space: nowrap; }
+
+    /* 导入面板 */
+    .import-panel {
+      display: none; position: fixed; top: 44px; right: 0; width: 420px;
+      height: calc(100vh - 44px); background: var(--card-bg);
+      border-left: 1px solid var(--border); box-shadow: -4px 0 16px rgba(0,0,0,0.1);
+      z-index: 150; overflow-y: auto;
+    }
+    .import-panel.open { display: block; }
+    .import-panel h3 { font-size: 15px; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+    .import-section { padding: 14px 20px; border-bottom: 1px solid var(--border); }
+    .import-section h4 { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+    .search-row { display: flex; gap: 6px; }
+    .search-row input { flex: 1; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+    .search-row button { padding: 6px 12px; }
+    .upload-zone {
+      border: 2px dashed var(--border); border-radius: 8px; padding: 24px;
+      text-align: center; color: var(--text-light); font-size: 13px;
+      cursor: pointer; transition: border-color 0.2s;
+    }
+    .upload-zone:hover, .upload-zone.dragover { border-color: var(--primary); color: var(--primary); }
+    .guide-list-item {
+      padding: 8px 0; display: flex; justify-content: space-between; align-items: center;
+      font-size: 13px; border-bottom: 1px solid var(--border); cursor: pointer;
+    }
+    .guide-list-item:hover { background: var(--primary-bg); margin: 0 -20px; padding: 8px 20px; }
+    .guide-list-item .status { font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+    .guide-list-item .status.parsed { background: var(--green-bg); color: var(--green); }
+    .guide-list-item .status.unparsed { background: var(--gray-bg); color: var(--gray); }
+
+    /* SSE 进度条 */
+    .sse-progress {
+      position: fixed; top: 44px; left: 0; right: 0; z-index: 160;
+      background: var(--card-bg); border-bottom: 2px solid var(--primary);
+      padding: 12px 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .sse-progress .bar-track {
+      height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-top: 8px;
+    }
+    .sse-progress .bar-fill {
+      height: 100%; background: var(--primary); border-radius: 3px; transition: width 0.3s;
+    }
+    .sse-progress .msg { font-size: 13px; }
+
+    .loading { text-align: center; padding: 60px; color: var(--text-light); }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #2c3e50; color: #fff; padding: 8px 20px; border-radius: 6px;
+      font-size: 13px; z-index: 500; opacity: 0; transition: opacity 0.3s;
+    }
+    .toast.show { opacity: 1; }
+
+    /* GCD 使用率 tooltip */
+    .gcd-tooltip {
+      position: absolute;
+      background: #fff;
+      border: 1px solid #d0d0d0;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: #333;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      z-index: 600;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .gcd-tooltip .gcd-rate {
+      font-weight: 600;
+      color: #2c3e50;
+    }
+  </style>
+</head>
+<body>
+
+<!-- 登录页（初始显示）-->
+<div id="loginPage" class="login-page" style="display:none">
+  <div class="login-box">
+    <h2>GdParse</h2>
+    <div class="subtitle">指南解析工作站 v3.1</div>
+    <div class="form-group">
+      <label>用户名</label>
+      <input type="text" id="loginUser" placeholder="输入用户名" autocomplete="username">
+    </div>
+    <div class="form-group">
+      <label>密码</label>
+      <input type="password" id="loginPass" placeholder="输入密码" autocomplete="current-password">
+    </div>
+    <button class="login-btn" id="loginBtn">登录</button>
+    <div class="login-error" id="loginError"></div>
+  </div>
+</div>
+
+<!-- 主界面（登录后显示）-->
+<div id="mainApp" style="display:none">
+  <nav class="navbar">
+    <h1>GdParse</h1>
+    <span class="version">v3.1</span>
+    <a id="nav-home">首页</a>
+    <span class="spacer"></span>
+    <span class="user-info" id="navUser"></span>
+    <button class="logout-btn" id="logoutBtn">退出</button>
+    <button class="nav-btn" id="nav-import">导入指南</button>
+  </nav>
+
+  <div id="app"></div>
+</div>
+
+<!-- 右键菜单 -->
+<div class="ctx-menu" id="ctxMenu">
+  <div class="ctx-menu-item" id="ctx-add">添加子节点</div>
+  <div class="ctx-menu-item" id="ctx-edit">编辑节点</div>
+  <div class="ctx-menu-sep"></div>
+  <div class="ctx-menu-item danger" id="ctx-delete">删除节点</div>
+</div>
+
+<!-- 节点弹窗 -->
+<div class="modal-overlay" id="nodeModal">
+  <div class="modal" id="nodeModalBody"></div>
+</div>
+
+<!-- 溯源面板 -->
+<div class="trace-overlay" id="tracePanel">
+  <div class="trace-header">
+    <h3 id="traceTitle">编码溯源</h3>
+    <button class="trace-close" id="traceClose">&times;</button>
+  </div>
+  <div class="trace-body" id="traceBody"></div>
+</div>
+
+<!-- 导入面板 -->
+<div class="import-panel" id="importPanel">
+  <h3>指南导入 <button class="trace-close" id="importClose" style="float:right">&times;</button></h3>
+  <div class="import-section">
+    <h4>联网搜索</h4>
+    <div class="search-row">
+      <input type="text" id="searchInput" placeholder="输入疾病名称搜索指南 PDF...">
+      <button class="action-btn primary" id="searchBtn">搜索</button>
+    </div>
+    <div id="searchResults" style="margin-top:10px"></div>
+  </div>
+  <div class="import-section">
+    <h4>本地上传</h4>
+    <div class="upload-zone" id="uploadZone">
+      拖拽 PDF 文件到此处，或点击选择文件
+      <input type="file" accept=".pdf" id="fileInput" style="display:none">
+    </div>
+  </div>
+  <div class="import-section">
+    <h4>已导入指南</h4>
+    <div id="guideList">加载中...</div>
+  </div>
+</div>
+
+<!-- SSE 进度条 -->
+<div class="sse-progress" id="sseProgress" style="display:none">
+  <div class="msg" id="sseMsg">流水线运行中...</div>
+  <div class="bar-track"><div class="bar-fill" id="sseFill" style="width:0%"></div></div>
+  <div id="sseWarning" style="display:none;color:var(--yellow);font-size:12px;margin-top:4px"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// 全局状态
+// ============================================================
+const API_BASE = location.origin;
+let currentData = null;
+let currentGuide = null;
+let currentFilter = "all";
+let currentVersion = 0;  // 乐观锁版本号
+let cy = null;
+let graphData = null;
+let cachedInsRows = null;  // 详情页 load_full 缓存的医保层级数据（含 match_confidence）
+let treeSearchState = { hits: [], idx: 0, query: "" };  // 树视图 Ctrl+F 搜索状态
+let currentView = "graph";  // 'graph' | 'insurance' | 'source'
+let cachedSourceText = null;  // 缓存的指南原文（避免重复请求），切换疾病时清空
+let sourceSearchState = { idx: 0, total: 0 };  // 指南原文搜索状态
+
+// 目录数据（联想搜索：通过 /api/catalog/search 实时查询 SQL Server）
+
+// ============================================================
+// 认证
+// ============================================================
+function getToken() { return localStorage.getItem('gdparse_token'); }
+function getUser() {
+  try { return JSON.parse(localStorage.getItem('gdparse_user')); } catch { return null; }
+}
+function setAuth(data) {
+  localStorage.setItem('gdparse_token', data.token);
+  localStorage.setItem('gdparse_user', JSON.stringify({
+    username: data.username, display_name: data.display_name, role: data.role,
+  }));
+}
+function clearAuth() {
+  localStorage.removeItem('gdparse_token');
+  localStorage.removeItem('gdparse_user');
+}
+
+function authHeaders() {
+  const token = getToken();
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+}
+
+async function apiFetch(url, options = {}) {
+  const headers = { ...authHeaders(), ...(options.headers || {}) };
+  const resp = await fetch(url, { ...options, headers });
+  if (resp.status === 401) {
+    clearAuth();
+    showLogin();
+    throw new Error('认证已过期，请重新登录');
+  }
+  return resp;
+}
+
+function showLogin() {
+  document.getElementById('loginPage').style.display = 'flex';
+  document.getElementById('mainApp').style.display = 'none';
+}
+
+function showMain() {
+  document.getElementById('loginPage').style.display = 'none';
+  document.getElementById('mainApp').style.display = 'block';
+  const user = getUser();
+  if (user) {
+    document.getElementById('navUser').textContent = `${user.display_name || user.username} (${user.role})`;
+  }
+}
+
+// 登录
+document.getElementById('loginBtn').addEventListener('click', doLogin);
+document.getElementById('loginPass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+async function doLogin() {
+  const username = document.getElementById('loginUser').value.trim();
+  const password = document.getElementById('loginPass').value;
+  const errorEl = document.getElementById('loginError');
+  errorEl.style.display = 'none';
+
+  if (!username || !password) { errorEl.textContent = '请输入用户名和密码'; errorEl.style.display = 'block'; return; }
+
+  try {
+    const resp = await fetch(`${API_BASE}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!resp.ok) {
+      const data = await resp.json();
+      errorEl.textContent = data.detail || '登录失败';
+      errorEl.style.display = 'block';
+      return;
+    }
+    const data = await resp.json();
+    setAuth(data);
+    showMain();
+    route();
+  } catch (e) {
+    errorEl.textContent = `网络错误: ${e.message}`;
+    errorEl.style.display = 'block';
+  }
+}
+
+// 退出
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  clearAuth();
+  showLogin();
+});
+
+// Trie 已移除，编码/名称搜索均走 SQL Server API
+
+// ============================================================
+// UndoManager (命令模式)
+// ============================================================
+class UndoManager {
+  constructor(maxSteps = 50) {
+    this.stack = [];
+    this.pointer = -1;
+    this.maxSteps = maxSteps;
+  }
+  execute(command) {
+    command.doFn();
+    this.stack = this.stack.slice(0, this.pointer + 1);
+    this.stack.push(command);
+    if (this.stack.length > this.maxSteps) this.stack.shift();
+    else this.pointer++;
+    this._updateUI();
+  }
+  undo() {
+    if (this.pointer < 0) return;
+    this.stack[this.pointer].undoFn();
+    this.pointer--;
+    this._updateUI();
+  }
+  redo() {
+    if (this.pointer >= this.stack.length - 1) return;
+    this.pointer++;
+    this.stack[this.pointer].doFn();
+    this._updateUI();
+  }
+  _updateUI() {
+    const el = document.getElementById('undoInfo');
+    if (el) {
+      const canUndo = this.pointer >= 0;
+      const canRedo = this.pointer < this.stack.length - 1;
+      el.textContent = `撤销${canUndo ? '' : '(空)'} / 重做${canRedo ? '' : '(空)'} (${this.pointer + 1}/${this.stack.length})`;
+    }
+  }
+}
+const undoMgr = new UndoManager();
+
+// ============================================================
+// Toast
+// ============================================================
+function showToast(msg, duration = 2000) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), duration);
+}
+
+// ============================================================
+// 目录搜索（SQL Server API）
+// ============================================================
+async function searchCatalogAPI(q, mode = 'name', limit = 20) {
+  if (!q || q.length < 2) return [];
+  try {
+    const resp = await fetch(
+      `${API_BASE}/api/catalog/search?q=${encodeURIComponent(q)}&mode=${mode}&limit=${limit}`
+    );
+    if (!resp.ok) return [];
+    return await resp.json();
+  } catch (e) {
+    console.warn('目录搜索失败:', e.message);
+    return [];
+  }
+}
+
+// ============================================================
+// 路由
+// ============================================================
+function route() {
+  const hash = decodeURIComponent(location.hash.slice(1));
+  closeCtxMenu();
+  closeTrace();
+  if (hash) {
+    showGuideDetail(hash);
+  } else {
+    showHome();
+  }
+}
+window.addEventListener("hashchange", route);
+document.getElementById("nav-home").addEventListener("click", e => { e.preventDefault(); location.hash = ""; });
+document.getElementById("traceClose").addEventListener("click", closeTrace);
+document.getElementById("importClose").addEventListener("click", () => document.getElementById('importPanel').classList.remove('open'));
+document.getElementById("nav-import").addEventListener("click", toggleImportPanel);
+
+// ============================================================
+// 导入面板
+// ============================================================
+function toggleImportPanel() {
+  const panel = document.getElementById('importPanel');
+  panel.classList.toggle('open');
+  if (panel.classList.contains('open')) refreshGuideList();
+}
+
+document.getElementById('searchBtn').addEventListener('click', async () => {
+  const q = document.getElementById('searchInput').value.trim();
+  if (!q) return;
+  const container = document.getElementById('searchResults');
+  container.innerHTML = '<div style="color:var(--text-light);font-size:12px">搜索中...</div>';
+  try {
+    const resp = await apiFetch(`${API_BASE}/api/search?q=${encodeURIComponent(q)}`);
+    const data = await resp.json();
+    if (!data.results || data.results.length === 0) {
+      container.innerHTML = '<div style="color:var(--text-light);font-size:12px">未找到相关指南，请尝试其他关键词</div>';
+      if (data.message) container.innerHTML += `<div style="color:var(--yellow);font-size:11px;margin-top:4px">${data.message}</div>`;
+    } else {
+      container.innerHTML = data.results.map((r, idx) => {
+        // 从标题生成默认文件名：清洗非法字符
+        const defaultName = (r.title || '').replace(/[/\\:*?"<>|]/g, '_').replace(/\s+/g, '_').substring(0, 80);
+        return `
+        <div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
+          <div style="font-weight:500">${r.title}</div>
+          <div style="color:var(--text-light);font-size:11px">${r.source || ''}</div>
+          <div style="font-size:12px;color:var(--text-light);margin:4px 0">${r.snippet || ''}</div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
+            <input id="dlName${idx}" type="text" value="${defaultName}" placeholder="文件名"
+              style="flex:1;padding:4px 8px;border:1px solid var(--border);border-radius:4px;font-size:12px;min-width:0">
+            <button class="action-btn" onclick="downloadPdf('${r.url}', document.getElementById('dlName${idx}').value)">下载</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  } catch (e) {
+    container.innerHTML = `<div style="color:var(--red);font-size:12px">搜索失败: ${e.message}</div>`;
+  }
+});
+
+async function downloadPdf(url, customFilename) {
+  try {
+    showToast('下载中...');
+    const body = { url };
+    if (customFilename && customFilename.trim()) {
+      body.custom_filename = customFilename.trim();
+    }
+    const resp = await apiFetch(`${API_BASE}/api/download`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await resp.json();
+    if (data.status === 'ok') {
+      showToast(`下载完成: ${data.filename}`);
+      refreshGuideList();
+    } else {
+      showToast('下载失败');
+    }
+  } catch (e) {
+    showToast(`下载失败: ${e.message}`);
+  }
+}
+
+// 上传
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) uploadFile(file);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) uploadFile(fileInput.files[0]); });
+
+async function uploadFile(file) {
+  if (!file.name.toLowerCase().endsWith('.pdf')) { showToast('仅支持 PDF 格式'); return; }
+  const formData = new FormData();
+  formData.append('file', file);
+  try {
+    showToast('上传中...');
+    const resp = await apiFetch(`${API_BASE}/api/upload`, { method: 'POST', body: formData });
+    const data = await resp.json();
+    showToast(`上传完成: ${data.filename}`);
+    refreshGuideList();
+  } catch (e) {
+    showToast(`上传失败: ${e.message}`);
+  }
+}
+
+async function refreshGuideList() {
+  const container = document.getElementById('guideList');
+  try {
+    const resp = await apiFetch(`${API_BASE}/api/guides`);
+    const guides = await resp.json();
+    if (guides.length === 0) {
+      container.innerHTML = '<div style="color:var(--text-light);font-size:12px">暂无已导入指南</div>';
+      return;
+    }
+    container.innerHTML = guides.map(g => {
+      const isParsed = g.status === '已解析' || g.status.includes('已解析');
+      return `
+        <div class="guide-list-item" data-guide="${g.guide_name}" data-status="${isParsed ? 'parsed' : 'unparsed'}" data-filename="${g.filename || ''}">
+          <div>
+            <div>${g.guide_name}</div>
+            <div style="font-size:11px;color:var(--text-light)">${g.filename || '无源PDF'}</div>
+          </div>
+          <span class="status ${isParsed ? 'parsed' : 'unparsed'}">${g.status}</span>
+        </div>
+      `;
+    }).join('');
+    // 绑定点击事件
+    container.querySelectorAll('.guide-list-item').forEach(item => {
+      item.addEventListener('click', () => onGuideListItemClick(item));
+    });
+  } catch (e) {
+    container.innerHTML = '<div style="color:var(--text-light);font-size:12px">加载失败(离线模式)</div>';
+  }
+}
+
+function onGuideListItemClick(item) {
+  const guideName = item.dataset.guide;
+  const status = item.dataset.status;
+  const filename = item.dataset.filename;
+
+  if (status === 'parsed') {
+    // 已解析 → 跳转详情页
+    document.getElementById('importPanel').classList.remove('open');
+    location.hash = guideName;
+  } else {
+    // 未解析 → 确认后运行流水线
+    if (confirm(`指南「${guideName}」尚未解析，是否运行解析流水线？`)) {
+      document.getElementById('importPanel').classList.remove('open');
+      runPipelineSSE(filename, guideName);
+    }
+  }
+}
+
+// ============================================================
+// SSE 流水线执行
+// ============================================================
+function runPipelineSSE(filename, guideName) {
+  const progressEl = document.getElementById('sseProgress');
+  const msgEl = document.getElementById('sseMsg');
+  const fillEl = document.getElementById('sseFill');
+  const warnEl = document.getElementById('sseWarning');
+  progressEl.style.display = 'block';
+  msgEl.textContent = '流水线启动中...';
+  fillEl.style.width = '0%';
+  warnEl.style.display = 'none';
+  warnEl.textContent = '';
+
+  const stageMap = {
+    '0': 5, '1': 15, '1.5': 30, '2': 55, '2.5': 70,
+    '3': 80, '4': 88, '4.5': 90, 'save': 95, 'insurance': 98, 'complete': 100,
+  };
+  let lastPct = 0;
+
+  fetch(`${API_BASE}/api/pipeline/run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ filename, disease: guideName }),
+  }).then(resp => {
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    function read() {
+      reader.read().then(({ done, value }) => {
+        if (done) {
+          progressEl.style.display = 'none';
+          return;
+        }
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const ev = JSON.parse(line.slice(6));
+              // Stage 2 真实进度（current/total）→ 在阶段区间内插值
+              let label = ev.message || `Stage ${ev.stage}`;
+              if (ev.stage === '2' && ev.total && typeof ev.current === 'number') {
+                label = `${ev.message} [${ev.current}/${ev.total}]`;
+              }
+              msgEl.textContent = label;
+              let pct = stageMap[ev.stage];
+              if (pct === undefined) pct = lastPct;  // 未知 stage 保持现状不回退
+              else if (ev.stage === '2' && ev.total && ev.current) {
+                // Stage 2 在 [stageMap['2'], stageMap['2.5']) 区间内插值
+                const lo = stageMap['2'], hi = stageMap['2.5'];
+                pct = lo + (hi - lo) * (ev.current / ev.total);
+              }
+              if (pct < lastPct) pct = lastPct;  // 单调递增
+              lastPct = pct;
+              fillEl.style.width = pct + '%';
+              if (ev.status === 'warning') {
+                warnEl.textContent = ev.message;
+                warnEl.style.display = 'block';
+              }
+              if (ev.stage === 'complete') {
+                setTimeout(() => {
+                  progressEl.style.display = 'none';
+                  showToast('流水线完成');
+                  location.hash = guideName;
+                }, 500);
+              }
+              if (ev.stage === 'error') {
+                progressEl.style.display = 'none';
+                showToast(`流水线失败: ${ev.message}`, 4000);
+              }
+            } catch {}
+          }
+        }
+        read();
+      });
+    }
+    read();
+  }).catch(e => {
+    progressEl.style.display = 'none';
+    showToast(`流水线启动失败: ${e.message}`, 4000);
+  });
+}
+
+// ============================================================
+// 首页 — 动态从 API 加载指南卡片
+// ============================================================
+async function showHome() {
+  if (cy) { cy.destroy(); cy = null; }
+  const app = document.getElementById("app");
+  app.innerHTML = `
+    <div class="home">
+      <h2>临床指南解析工作站</h2>
+      <div class="home-controls">
+        <input class="home-search" id="homeSearch" placeholder="搜索指南名称..." />
+        <button class="sort-btn active" id="sortTime" data-sort="time">按时间</button>
+        <button class="sort-btn" id="sortComplexity" data-sort="complexity">按复杂度</button>
+      </div>
+      <div class="card-grid" id="cardGrid"><div class="loading">加载中...</div></div>
+    </div>
+  `;
+  const grid = document.getElementById("cardGrid");
+  const user = getUser();
+  const isAdmin = user && user.role === 'admin';
+  const canManage = user && (user.role === 'admin' || user.role === 'editor');
+
+  // 从 SQL Server 动态加载
+  let dbGuides = [];
+  try {
+    const resp = await apiFetch(`${API_BASE}/api/graph/list`);
+    if (resp.ok) dbGuides = await resp.json();
+  } catch {}
+
+  let currentSort = 'time';
+
+  function renderCards(guides) {
+    grid.innerHTML = '';
+    if (guides.length === 0) {
+      grid.innerHTML = '<div class="no-match-hint">未找到匹配指南</div>';
+      return;
+    }
+    for (const g of guides) {
+      const card = document.createElement("div");
+      card.className = "guide-card";
+      card.dataset.disease = g.disease_name || '';
+      const updatedAt = g.updated_at ? new Date(g.updated_at).toLocaleString('zh-CN', {
+        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+      }) : '未知';
+      const nodeCount = g.node_count || 0;
+      card.innerHTML = `
+        ${canManage ? '<button class="card-delete-btn" title="删除指南">&times;</button>' : ''}
+        <div class="card-title-row">
+          <h3>${g.disease_name}</h3>
+          ${canManage ? '<span class="card-rename-btn" title="重命名">&#9998;</span>' : ''}
+        </div>
+        <div class="meta">来源:《${g.guide_name || g.disease_name}》</div>
+        <div class="stats">
+          <span class="stat">v${g.version || 1}</span>
+          <span class="stat">${g.pipeline_version || 'v3.0'}</span>
+          <span class="stat">${nodeCount} 节点</span>
+        </div>
+        <div style="font-size:11px;color:var(--text-light);margin-top:8px">
+          修改人: ${g.updated_by || '未知'} | 修改时间: ${updatedAt}
+        </div>
+      `;
+      // 卡片点击跳转
+      card.addEventListener("click", (e) => {
+        if (e.target.classList.contains('card-delete-btn')) return;
+        if (e.target.classList.contains('card-rename-btn')) return;
+        if (e.target.classList.contains('card-rename-input')) return;
+        location.hash = g.disease_name;
+      });
+      // 重命名按钮
+      if (canManage) {
+        card.querySelector('.card-rename-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          const h3 = card.querySelector('h3');
+          const oldName = g.disease_name;
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'card-rename-input';
+          input.value = oldName;
+          h3.replaceWith(input);
+          input.focus();
+          input.select();
+          card.querySelector('.card-rename-btn').style.display = 'none';
+
+          let renaming = false;
+
+          async function confirmRename() {
+            if (renaming) return;
+            renaming = true;
+            const newName = input.value.trim();
+            if (!newName || newName === oldName) {
+              cancelRename();
+              return;
+            }
+            try {
+              const resp = await apiFetch(`${API_BASE}/api/graph/rename`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ old_name: oldName, new_name: newName }),
+              });
+              if (resp.ok) {
+                const data = await resp.json();
+                g.disease_name = newName;
+                if (data.warnings && data.warnings.length > 0) {
+                  showToast('重命名成功（部分文件警告: ' + data.warnings.join('; ') + '）', 4000);
+                } else {
+                  showToast('重命名成功');
+                }
+                applyFilterAndSort();
+              } else {
+                const err = await resp.json().catch(() => ({}));
+                showToast(err.detail || '重命名失败', 4000);
+                cancelRename();
+              }
+            } catch (err) {
+              showToast('重命名失败: ' + err.message, 4000);
+              cancelRename();
+            }
+          }
+
+          function cancelRename() {
+            if (!input.parentNode) return;
+            const newH3 = document.createElement('h3');
+            newH3.textContent = g.disease_name;
+            input.replaceWith(newH3);
+            const renameBtn = card.querySelector('.card-rename-btn');
+            if (renameBtn) renameBtn.style.display = '';
+          }
+
+          input.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') { ev.preventDefault(); confirmRename(); }
+            if (ev.key === 'Escape') { ev.preventDefault(); cancelRename(); }
+          });
+          input.addEventListener('blur', () => { setTimeout(cancelRename, 150); });
+        });
+      }
+      // 删除按钮
+      if (canManage) {
+        card.querySelector('.card-delete-btn').addEventListener('click', async (e) => {
+          e.stopPropagation();
+          if (!confirm(`确定删除指南「${g.disease_name}」？此操作不可恢复。`)) return;
+          try {
+            const resp = await apiFetch(`${API_BASE}/api/graph/delete?disease=${encodeURIComponent(g.disease_name)}`, {
+              method: 'DELETE',
+            });
+            if (resp.ok) {
+              showToast('指南已删除');
+              dbGuides = dbGuides.filter(x => x.disease_name !== g.disease_name);
+              applyFilterAndSort();
+            } else {
+              const err = await resp.json().catch(() => ({}));
+              showToast(err.detail || '删除失败', 'error');
+            }
+          } catch (err) {
+            showToast('删除失败: ' + err.message, 'error');
+          }
+        });
+      }
+      grid.appendChild(card);
+    }
+  }
+
+  function applyFilterAndSort() {
+    const keyword = (document.getElementById('homeSearch')?.value || '').trim().toLowerCase();
+    let filtered = dbGuides;
+    if (keyword) {
+      filtered = dbGuides.filter(g => (g.disease_name || '').toLowerCase().includes(keyword));
+    }
+    // 排序
+    if (currentSort === 'time') {
+      filtered.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+    } else {
+      filtered.sort((a, b) => (b.node_count || 0) - (a.node_count || 0));
+    }
+    renderCards(filtered);
+  }
+
+  if (dbGuides.length > 0) {
+    applyFilterAndSort();
+
+    // 搜索框
+    document.getElementById('homeSearch').addEventListener('input', applyFilterAndSort);
+
+    // 排序按钮
+    document.querySelectorAll('.sort-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentSort = btn.dataset.sort;
+        document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyFilterAndSort();
+      });
+    });
+  } else {
+    // Fallback: 尝试加载本地 data 目录
+    grid.innerHTML = '';
+    try {
+      const guidesResp = await fetch(`${API_BASE}/api/guides`);
+      const apiGuides = guidesResp.ok ? await guidesResp.json() : [];
+      const parsedGuides = apiGuides.filter(g => g.status === '已解析' || g.status.includes('已解析'));
+      if (parsedGuides.length > 0) {
+        for (const g of parsedGuides) {
+          const card = document.createElement("div");
+          card.className = "guide-card";
+          card.innerHTML = `
+            <h3>${g.guide_name}</h3>
+            <div class="meta">${g.filename || '无源PDF'}</div>
+            <div class="stats"><span class="stat">${g.result_count || 0} 个结果</span></div>
+          `;
+          card.addEventListener("click", () => { location.hash = g.guide_name; });
+          grid.appendChild(card);
+        }
+      } else {
+        grid.innerHTML = '<div class="no-match-hint">暂无已解析指南，请通过右上角「导入指南」开始</div>';
+      }
+    } catch {
+      grid.innerHTML = '<div class="no-match-hint">暂无数据</div>';
+    }
+  }
+}
+
+// ============================================================
+// 详情页 — Cytoscape.js 图谱
+// ============================================================
+async function showGuideDetail(guideName) {
+  const app = document.getElementById("app");
+  app.innerHTML = `<div class="loading">加载中...</div>`;
+  currentGuide = { name: guideName, disease: guideName };
+  cachedInsRows = null;  // 进入新指南先清掉旧缓存
+  cachedSourceText = null;  // 指南原文缓存同步清空
+  currentView = "graph";  // 复位 view 状态
+  sourceSearchState = { idx: 0, total: 0 };
+  treeSearchState = { hits: [], idx: 0, query: '' };
+
+  // 优先从 API 加载（SQL Server → result 目录），一次拉回图谱 + 医保层级
+  try {
+    const resp = await apiFetch(`${API_BASE}/api/graph/load_full?disease=${encodeURIComponent(guideName)}`);
+    if (resp.ok) {
+      const wrapper = await resp.json();
+      currentData = wrapper.graph_data;
+      currentVersion = wrapper.version || 0;
+      currentGuide.disease = wrapper.disease_name || guideName;
+      currentGuide.guide_name = wrapper.guide_name || guideName;
+      cachedInsRows = Array.isArray(wrapper.insurance_hierarchy) ? wrapper.insurance_hierarchy : null;
+      renderDetail(currentGuide);
+      return;
+    }
+  } catch {}
+
+  // Fallback: 本地 JSON 文件
+  try {
+    const resp = await fetch(`data/${guideName}.json`);
+    if (resp.ok) {
+      currentData = await resp.json();
+      currentVersion = 0;
+      renderDetail(currentGuide);
+      return;
+    }
+  } catch {}
+
+  // 指南不存在，跳回首页
+  showToast('指南不存在，可能已被重命名或删除', 3000);
+  location.hash = '';
+}
+
+function renderDetail(guide) {
+  const data = currentData;
+  const stats = data["匹配统计"] || {};
+  const allItems = collectExpandedItems(data);
+
+  const app = document.getElementById("app");
+  app.innerHTML = `
+    <div class="detail">
+      <div class="toolbar">
+        <button class="back-btn" onclick="location.hash=''">← 返回</button>
+        <h2>${guide.disease}</h2>
+        <span class="stat-pill">${stats["原始项目数"] || "?"} 原始项</span>
+        <span class="stat-pill">${stats["展开后项目数"] || "?"} 展开项</span>
+        <span class="stat-pill">匹配率 ${stats["匹配率"] || "?"}</span>
+        <button class="action-btn" id="btnSave">保存</button>
+        <button class="action-btn success" id="btnSyncNeo4j">同步到 Neo4j</button>
+      </div>
+      <div class="control-bar">
+        <label>筛选:</label>
+        <button class="filter-btn ${currentFilter==='all'?'active':''}" data-filter="all">全部 (${allItems.length})</button>
+        <button class="filter-btn ${currentFilter==='high'?'active':''}" data-filter="high">≥80 (${allItems.filter(i=>i.score>=80).length})</button>
+        <button class="filter-btn ${currentFilter==='medium'?'active':''}" data-filter="medium">50-79 (${allItems.filter(i=>i.score>=50&&i.score<80).length})</button>
+        <button class="filter-btn ${currentFilter==='low'?'active':''}" data-filter="low"><50 (${allItems.filter(i=>i.score<50).length})</button>
+        <span class="legend-sep"></span>
+        <span class="legend-item"><span class="legend-dot" style="background:#27ae60"></span>高</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#f39c12"></span>中</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#e74c3c"></span>低</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--gray);border:2px dashed #7f8c8d;width:10px;height:10px"></span>未匹配</span>
+        <span class="undo-info" id="undoInfo"></span>
+      </div>
+      <div class="view-tabs">
+        <button class="view-tab active" data-view="graph">知识图谱</button>
+        <button class="view-tab" data-view="insurance">医保层级</button>
+        <button class="view-tab" data-view="source">指南原文</button>
+      </div>
+      <div class="tree-search-bar" id="treeSearchBar">
+        <span>🔍</span>
+        <input id="treeSearchInput" placeholder="搜索末级医保项目（名称/编码）— Ctrl+F" />
+        <span class="ts-count" id="treeSearchCount"></span>
+        <button id="treeSearchPrev" title="上一条 (Shift+Enter)">↑</button>
+        <button id="treeSearchNext" title="下一条 (Enter)">↓</button>
+        <button id="treeSearchClear" title="清空 (Esc)">✕</button>
+        <span class="ts-hint">Enter 下一条 · Shift+Enter 上一条 · Esc 清空</span>
+      </div>
+      <div id="cy"></div>
+      <div id="insurance-view">
+        <div class="ins-toolbar">
+          <span class="ins-count" id="insCount"></span>
+          <label for="insPathFilter" style="font-size:12px;color:var(--text-light);">路径类型:</label>
+          <select id="insPathFilter">
+            <option value="all">全部</option>
+            <option value="手术操作">手术操作</option>
+            <option value="非手术操作">非手术操作</option>
+            <option value="通用诊断">通用诊断</option>
+          </select>
+          <button class="action-btn" id="btnInsRefresh">刷新重建</button>
+          <button class="action-btn" id="btnInsExport" disabled>导出CSV</button>
+        </div>
+        <div id="insTableContainer"></div>
+      </div>
+      <div id="source-view">
+        <div class="source-toolbar">
+          <span>🔍</span>
+          <input id="sourceSearchInput" placeholder="搜索指南原文（Ctrl+F / Cmd+F）" />
+          <span class="src-count" id="sourceSearchCount"></span>
+          <button id="sourceSearchPrev" title="上一个匹配 (Shift+Enter)">↑</button>
+          <button id="sourceSearchNext" title="下一个匹配 (Enter)">↓</button>
+          <button id="sourceSearchClear" title="清空 (Esc)">✕</button>
+          <span class="src-hint">Enter 下一个 · Shift+Enter 上一个 · Esc 清空</span>
+          <span class="src-meta" id="sourceMeta"></span>
+        </div>
+        <pre id="source-text"><div class="src-empty">切换到此 Tab 时将加载原文...</div></pre>
+      </div>
+    </div>
+  `;
+
+  // 筛选按钮
+  document.querySelectorAll(".filter-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentFilter = btn.dataset.filter;
+      renderDetail(guide);
+    });
+  });
+
+  // Tab 切换
+  document.querySelectorAll(".view-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".view-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      const view = tab.dataset.view;
+      currentView = view;
+      document.getElementById("cy").style.display = view === "graph" ? "" : "none";
+      document.getElementById("insurance-view").style.display = view === "insurance" ? "block" : "none";
+      const srcView = document.getElementById("source-view");
+      if (srcView) srcView.style.display = view === "source" ? "flex" : "none";
+      document.getElementById("treeSearchBar").style.display = view === "graph" ? "" : "none";
+      // 切换到医保层级时首次加载（命中缓存则零延迟）
+      if (view === "insurance" && !document.getElementById("insTableContainer").hasChildNodes()) {
+        loadInsuranceTable(guide.disease);
+      }
+      // 切换到指南原文时按需加载
+      if (view === "source") {
+        ensureSourceText(guide.disease);
+      }
+    });
+  });
+
+  // 保存按钮
+  document.getElementById('btnSave').addEventListener('click', saveGraph);
+  document.getElementById('btnSyncNeo4j').addEventListener('click', syncNeo4j);
+
+  // 医保层级按钮
+  document.getElementById('btnInsRefresh').addEventListener('click', async () => {
+    const btn = document.getElementById('btnInsRefresh');
+    btn.disabled = true; btn.textContent = '重建中...';
+    try {
+      const resp = await fetch(`/api/insurance/${encodeURIComponent(guide.disease)}/rebuild`, { method: 'POST' });
+      if (!resp.ok) throw new Error(await resp.text());
+      const result = await resp.json();
+      showToast(`重建完成，${result.count} 条记录`);
+      cachedInsRows = null;  // 强制下次从 /api/insurance 重新拉
+      await loadInsuranceTable(guide.disease, { force: true });
+    } catch (e) {
+      showToast('重建失败: ' + e.message, 3000);
+    } finally {
+      btn.disabled = false; btn.textContent = '刷新重建';
+    }
+  });
+
+  document.getElementById('btnInsExport').addEventListener('click', () => {
+    window.open(`/api/insurance/${encodeURIComponent(guide.disease)}/export`, '_blank');
+  });
+
+  // 构建 Cytoscape 图谱
+  buildCytoscapeGraph(data, guide, currentFilter);
+}
+
+function collectExpandedItems(data) {
+  const items = [];
+  for (const chapter of data["治疗章节"] || []) {
+    const chapterName = chapter["章节名称"] || "";
+    for (const item of chapter["治疗措施"] || []) {
+      for (const exp of item["展开项目"] || []) {
+        items.push({ ...exp, score: exp["匹配置信度"] || 0, _phase: chapterName, _parent: item["治疗名称"] });
+      }
+    }
+  }
+  return items;
+}
+
+// ============================================================
+// 医保层级表格
+// ============================================================
+async function loadInsuranceTable(diseaseName, opts) {
+  opts = opts || {};
+  const container = document.getElementById("insTableContainer");
+  const countEl = document.getElementById("insCount");
+  const exportBtn = document.getElementById("btnInsExport");
+
+  let rows;
+  if (!opts.force && Array.isArray(cachedInsRows)) {
+    // 命中 load_full 缓存，避免二次请求
+    rows = cachedInsRows;
+  } else {
+    container.innerHTML = '<div class="ins-empty">加载中...</div>';
+    try {
+      const resp = await fetch(`/api/insurance/${encodeURIComponent(diseaseName)}`);
+      if (!resp.ok) throw new Error(await resp.text());
+      rows = await resp.json();
+      cachedInsRows = rows;
+    } catch (e) {
+      container.innerHTML = `<div class="ins-empty">加载失败: ${e.message}</div>`;
+      countEl.textContent = "";
+      exportBtn.disabled = true;
+      return;
+    }
+  }
+
+  if (!rows.length) {
+    container.innerHTML = '<div class="ins-empty">暂无医保层级数据，点击「刷新重建」生成</div>';
+    countEl.textContent = "0 条记录";
+    exportBtn.disabled = true;
+    return;
+  }
+
+  countEl.textContent = `${rows.length} 条记录`;
+  exportBtn.disabled = false;
+
+  const labelOpts = { 0: "必做", 1: "可做", 2: "不做" };
+  const confCellHtml = (conf) => {
+    if (conf == null) return '<td class="conf-cell conf-na">—</td>';
+    let cls = 'conf-low';
+    if (conf >= 80) cls = 'conf-high';
+    else if (conf >= 50) cls = 'conf-medium';
+    return `<td class="conf-cell ${cls}">${conf.toFixed(1)}</td>`;
+  };
+
+  let html = `<table class="ins-table">
+    <thead><tr>
+      <th>目录类型</th><th>路径类型</th>
+      <th>L1代码</th><th>L1名称</th>
+      <th>L2代码</th><th>L2名称</th>
+      <th>综合码</th><th>综合名称</th>
+      <th>核心码</th><th>核心名称</th>
+      <th>展开理由</th><th>标签</th><th>置信度</th>
+      <th>原章节</th><th>原治疗措施</th>
+    </tr></thead><tbody>`;
+
+  for (const r of rows) {
+    const selOptions = [0,1,2].map(v =>
+      `<option value="${v}" ${r.label===v?'selected':''}>${labelOpts[v]}</option>`
+    ).join('');
+
+    // v3.10: 路径类型列 + ★ 手术本体 + legacy 'L' 标记
+    const pathType = r.path_type || "";
+    const star = r.is_surgical_body ? '<span class="surgical-body-star">★ </span>' : '';
+    const legacyMarker = (r.path_type_source === "legacy")
+      ? '<span class="legacy-marker" title="数据来自老格式自动注入（compat_service 转换时填入）">L</span>'
+      : '';
+    const pathCellHtml = pathType
+      ? `<td class="path-cell" data-path-type="${pathType}">${star}${pathType}${legacyMarker}</td>`
+      : `<td class="path-cell" data-path-type="">—${legacyMarker}</td>`;
+
+    html += `<tr data-path-type="${pathType}">
+      <td>${r.catalog_type}</td>
+      ${pathCellHtml}
+      <td class="code-cell">${r.l1_code}</td><td>${r.l1_name}</td>
+      <td class="code-cell">${r.l2_code}</td><td>${r.l2_name}</td>
+      <td class="code-cell">${r.comprehensive_code}</td><td>${r.comprehensive_name}</td>
+      <td class="code-cell">${r.core_code}</td><td>${r.core_name}</td>
+      <td>${r.expand_reason}</td>
+      <td><select data-code="${r.core_code}" onchange="updateInsLabel(this, '${diseaseName}')">${selOptions}</select></td>
+      ${confCellHtml(r.match_confidence)}
+      <td>${r.source_chapter}</td><td>${r.source_treatment}</td>
+    </tr>`;
+  }
+  html += '</tbody></table>';
+  container.innerHTML = html;
+
+  // 路径类型筛选下拉：change 时仅 hide/show tr，不重渲染表格
+  const filter = document.getElementById("insPathFilter");
+  if (filter && !filter.dataset.bound) {
+    filter.dataset.bound = "1";
+    filter.addEventListener("change", () => applyInsPathFilter());
+  }
+  applyInsPathFilter();  // 应用当前筛选状态
+}
+
+function applyInsPathFilter() {
+  const filter = document.getElementById("insPathFilter");
+  if (!filter) return;
+  const value = filter.value;
+  const rows = document.querySelectorAll("#insTableContainer tbody tr");
+  let visible = 0;
+  rows.forEach(tr => {
+    const show = (value === "all") || (tr.dataset.pathType === value);
+    tr.style.display = show ? "" : "none";
+    if (show) visible++;
+  });
+  const countEl = document.getElementById("insCount");
+  if (countEl) {
+    const total = rows.length;
+    countEl.textContent = (value === "all")
+      ? `${total} 条记录`
+      : `${visible}/${total} 条记录（已筛选）`;
+  }
+}
+
+async function updateInsLabel(selectEl, diseaseName) {
+  const coreCode = selectEl.dataset.code;
+  const newLabel = parseInt(selectEl.value);
+  const oldValue = selectEl.getAttribute("data-prev") || selectEl.value;
+  selectEl.setAttribute("data-prev", selectEl.value);
+
+  try {
+    const resp = await fetch(`/api/insurance/${encodeURIComponent(diseaseName)}/${encodeURIComponent(coreCode)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label: newLabel }),
+    });
+    if (!resp.ok) throw new Error(await resp.text());
+    showToast("标签已更新");
+  } catch (e) {
+    showToast("更新失败: " + e.message, 3000);
+    selectEl.value = oldValue;
+  }
+}
+
+// ============================================================
+// 指南原文 Tab (v3.10) — 加载 + Ctrl+F 高亮搜索 + 上下跳转
+// ============================================================
+
+function _escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function _escapeRegExp(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+let _sourceDebounceTimer = null;
+let _sourceRawText = "";   // 原始文本（escape 前），用于重新高亮
+let _sourceEscaped = "";   // escape 后的 HTML（无 mark），高亮 replace 用
+
+async function ensureSourceText(diseaseName) {
+  const pre = document.getElementById("source-text");
+  const meta = document.getElementById("sourceMeta");
+  if (!pre) return;
+
+  if (cachedSourceText && cachedSourceText._disease === diseaseName) {
+    // 缓存命中，直接渲染（不重复 fetch）
+    _renderSourceText(cachedSourceText);
+    return;
+  }
+
+  pre.innerHTML = '<div class="src-empty">加载中...</div>';
+  if (meta) meta.textContent = "";
+
+  try {
+    const resp = await fetch(`/api/guide/${encodeURIComponent(diseaseName)}/source_text`);
+    if (resp.status === 404) {
+      const data = await resp.json().catch(() => ({}));
+      pre.innerHTML = `<div class="src-empty">${_escapeHtml(data.detail || "原文未提取，请先运行流水线")}</div>`;
+      return;
+    }
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    data._disease = diseaseName;
+    cachedSourceText = data;
+    _renderSourceText(data);
+  } catch (e) {
+    pre.innerHTML = `<div class="src-empty">加载失败: ${_escapeHtml(e.message || String(e))}</div>`;
+  }
+}
+
+function _renderSourceText(data) {
+  const pre = document.getElementById("source-text");
+  const meta = document.getElementById("sourceMeta");
+  const text = data.text_content || "";
+  _sourceRawText = text;
+  _sourceEscaped = _escapeHtml(text);
+  pre.innerHTML = _sourceEscaped || '<div class="src-empty">原文为空</div>';
+  if (meta) {
+    const parts = [];
+    if (data.file_name) parts.push(data.file_name);
+    if (data.total_pages) parts.push(`${data.total_pages} 页`);
+    if (data.has_tables) parts.push("含表格");
+    meta.textContent = parts.join(" · ");
+  }
+  // 重置搜索状态 + 应用当前输入框关键词
+  sourceSearchState = { idx: 0, total: 0 };
+  const input = document.getElementById("sourceSearchInput");
+  if (input && input.value) {
+    highlightSourceMatches(input.value);
+  } else {
+    _updateSourceCount();
+  }
+}
+
+function highlightSourceMatches(query) {
+  const pre = document.getElementById("source-text");
+  if (!pre || !_sourceRawText) return;
+
+  if (!query) {
+    pre.innerHTML = _sourceEscaped;
+    sourceSearchState = { idx: 0, total: 0 };
+    _updateSourceCount();
+    return;
+  }
+
+  const escaped = _escapeRegExp(query);
+  const re = new RegExp(escaped, "gi");
+  // 在 escape 后的 HTML 上 replace（搜索词不含 HTML 元字符所以安全）
+  const highlighted = _sourceEscaped.replace(re, m => `<mark>${m}</mark>`);
+  pre.innerHTML = highlighted;
+
+  const marks = pre.querySelectorAll("mark");
+  sourceSearchState = { idx: 0, total: marks.length };
+  if (marks.length > 0) {
+    marks[0].classList.add("active");
+    marks[0].scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  _updateSourceCount();
+}
+
+function _updateSourceCount() {
+  const countEl = document.getElementById("sourceSearchCount");
+  if (!countEl) return;
+  const { idx, total } = sourceSearchState;
+  if (total === 0) {
+    countEl.textContent = "";
+  } else {
+    countEl.textContent = `${idx + 1}/${total}`;
+  }
+}
+
+function _jumpSourceMatch(delta) {
+  const pre = document.getElementById("source-text");
+  if (!pre) return;
+  const marks = pre.querySelectorAll("mark");
+  if (marks.length === 0) return;
+  marks[sourceSearchState.idx]?.classList.remove("active");
+  let next = (sourceSearchState.idx + delta + marks.length) % marks.length;
+  sourceSearchState.idx = next;
+  marks[next].classList.add("active");
+  marks[next].scrollIntoView({ behavior: "smooth", block: "center" });
+  _updateSourceCount();
+}
+
+function _clearSourceSearch() {
+  const input = document.getElementById("sourceSearchInput");
+  if (input) input.value = "";
+  highlightSourceMatches("");
+}
+
+// 全局事件监听（注册一次，currentGuide 变化时也复用）
+(function _bindSourceSearchOnce() {
+  if (window._sourceSearchBound) return;
+  window._sourceSearchBound = true;
+  document.addEventListener("DOMContentLoaded", () => {
+    const input = document.getElementById("sourceSearchInput");
+    // 仍可能在详情页未渲染时为 null，detail 渲染后会再次进入此分支不到位 — 改为 delegated
+  });
+
+  // delegated input/keydown 处理（不依赖 DOMContentLoaded）
+  document.addEventListener("input", (e) => {
+    if (e.target && e.target.id === "sourceSearchInput") {
+      clearTimeout(_sourceDebounceTimer);
+      const v = e.target.value;
+      _sourceDebounceTimer = setTimeout(() => highlightSourceMatches(v), 200);
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.target && e.target.id === "sourceSearchInput") {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        _jumpSourceMatch(1);
+      } else if (e.key === "Enter" && e.shiftKey) {
+        e.preventDefault();
+        _jumpSourceMatch(-1);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        _clearSourceSearch();
+      }
+    }
+    // Ctrl+F / Cmd+F 仅在指南原文 Tab 拦截
+    if ((e.ctrlKey || e.metaKey) && (e.key === "f" || e.key === "F") && currentView === "source") {
+      const input = document.getElementById("sourceSearchInput");
+      if (input) {
+        e.preventDefault();
+        input.focus();
+        input.select();
+      }
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target) return;
+    if (e.target.id === "sourceSearchNext") _jumpSourceMatch(1);
+    else if (e.target.id === "sourceSearchPrev") _jumpSourceMatch(-1);
+    else if (e.target.id === "sourceSearchClear") _clearSourceSearch();
+  });
+})();
+
+// ============================================================
+// Cytoscape 图谱构建
+// ============================================================
+let nodeDataMap = {};
+
+function buildCytoscapeGraph(data, guide, filter) {
+  const elements = [];
+  nodeDataMap = {};
+  let nid = 0;
+  const nextId = () => `n${nid++}`;
+
+  // 根节点 — 疾病
+  const rootId = nextId();
+  elements.push({ data: { id: rootId, label: guide.disease, level: 'disease' } });
+  nodeDataMap[rootId] = { level: 'disease', name: guide.disease };
+
+  // 动态遍历治疗章节
+  for (const chapter of data["治疗章节"] || []) {
+    const chapterName = chapter["章节名称"] || "未命名章节";
+    const treatments = chapter["治疗措施"] || [];
+    if (treatments.length === 0) continue;
+
+    const phaseId = nextId();
+    elements.push({ data: { id: phaseId, label: chapterName, level: 'phase' } });
+    elements.push({ data: { source: rootId, target: phaseId } });
+    nodeDataMap[phaseId] = { level: 'phase', name: chapterName };
+
+    addTreatments(elements, phaseId, treatments, filter, nextId);
+  }
+
+  // 创建 Cytoscape 实例
+  if (cy) cy.destroy();
+  cy = cytoscape({
+    container: document.getElementById('cy'),
+    elements: elements,
+    style: [
+      { selector: 'node[level="disease"]', style: {
+        'background-color': '#2c3e50', 'color': '#fff', 'label': 'data(label)',
+        'text-valign': 'center', 'text-halign': 'center', 'font-size': '14px',
+        'width': 'label', 'height': 40, 'padding': '12px', 'shape': 'round-rectangle',
+        'font-weight': 'bold',
+      }},
+      { selector: 'node[level="phase"]', style: {
+        'background-color': '#2980b9', 'color': '#fff', 'label': 'data(label)',
+        'text-valign': 'center', 'text-halign': 'center', 'font-size': '12px',
+        'width': 'label', 'height': 32, 'padding': '10px', 'shape': 'round-rectangle',
+      }},
+      { selector: 'node[level="treatment"]', style: {
+        'background-color': '#d6eaf8', 'color': '#1a5276', 'label': 'data(label)',
+        'text-valign': 'center', 'text-halign': 'center', 'font-size': '11px',
+        'width': 'label', 'height': 28, 'padding': '8px', 'shape': 'round-rectangle',
+        'border-width': 1, 'border-color': '#5dade2',
+      }},
+      { selector: 'node[level="expanded"][confidence="high"]', style: {
+        'background-color': '#d4efdf', 'border-color': '#27ae60', 'border-width': 2,
+        'color': '#1e8449', 'label': 'data(label)', 'text-valign': 'center', 'text-halign': 'center',
+        'font-size': '10px', 'width': 'label', 'height': 24, 'padding': '6px', 'shape': 'round-rectangle',
+        'text-wrap': 'wrap', 'text-max-width': '140px',
+      }},
+      { selector: 'node[level="expanded"][confidence="medium"]', style: {
+        'background-color': '#fdebd0', 'border-color': '#f39c12', 'border-width': 2,
+        'color': '#935116', 'label': 'data(label)', 'text-valign': 'center', 'text-halign': 'center',
+        'font-size': '10px', 'width': 'label', 'height': 24, 'padding': '6px', 'shape': 'round-rectangle',
+        'text-wrap': 'wrap', 'text-max-width': '140px',
+      }},
+      { selector: 'node[level="expanded"][confidence="low"]', style: {
+        'background-color': '#fadbd8', 'border-color': '#e74c3c', 'border-width': 2,
+        'color': '#922b21', 'label': 'data(label)', 'text-valign': 'center', 'text-halign': 'center',
+        'font-size': '10px', 'width': 'label', 'height': 24, 'padding': '6px', 'shape': 'round-rectangle',
+        'text-wrap': 'wrap', 'text-max-width': '140px',
+      }},
+      { selector: 'node[level="expanded"][confidence="unmatched"]', style: {
+        'background-color': '#eaeded', 'border-color': '#95a5a6', 'border-width': 2,
+        'border-style': 'dashed', 'color': '#7f8c8d',
+        'label': 'data(label)', 'text-valign': 'center', 'text-halign': 'center',
+        'font-size': '10px', 'width': 'label', 'height': 24, 'padding': '6px', 'shape': 'round-rectangle',
+        'text-wrap': 'wrap', 'text-max-width': '140px',
+      }},
+      { selector: 'edge', style: {
+        'width': 1.5, 'line-color': '#bdc3c7', 'target-arrow-color': '#bdc3c7',
+        'target-arrow-shape': 'triangle', 'curve-style': 'bezier', 'arrow-scale': 0.8,
+      }},
+      // 搜索高亮与置灰
+      { selector: 'node.match-hit', style: {
+        'border-width': 4, 'border-color': '#ff6b35',
+        'border-style': 'solid', 'z-index': 999,
+      }},
+      { selector: 'node.match-current', style: {
+        'border-width': 5, 'border-color': '#e84118',
+        'background-blacken': -0.15,
+      }},
+      { selector: 'node.match-dim', style: { 'opacity': 0.18 }},
+      { selector: 'edge.match-dim', style: { 'opacity': 0.1 }},
+    ],
+    layout: { name: 'dagre', rankDir: 'LR', nodeSep: 20, rankSep: 60, padding: 30 },
+    wheelSensitivity: 0.3,
+    minZoom: 0.05,
+    maxZoom: 10,
+  });
+
+  // 右键菜单
+  cy.on('cxttap', 'node', function(e) {
+    e.originalEvent.preventDefault();
+    const node = e.target;
+    openCtxMenu(e.originalEvent.clientX, e.originalEvent.clientY, node);
+  });
+
+  // 双击编辑
+  cy.on('dblclick', 'node', function(e) {
+    openEditModal(e.target);
+  });
+
+  // 单击展开项 → 溯源面板
+  cy.on('tap', 'node[level="expanded"]', function(e) {
+    const id = e.target.id();
+    const nd = nodeDataMap[id];
+    if (nd && nd.expData) openTrace(nd.expData);
+  });
+
+  // 关闭右键菜单（cy tap 内部关闭）
+  cy.on('tap', function(e) { if (e.target === cy) closeCtxMenu(); });
+
+  // GCD 使用率 tooltip（mouseover/mouseout）
+  let gcdTip = null;
+  cy.on('mouseover', 'node[level="expanded"]', function(e) {
+    const nd = nodeDataMap[e.target.id()];
+    if (!nd || !nd.expData || !nd.expData.gcd_usage) return;
+    const g = nd.expData.gcd_usage;
+    const pct = (g.usage_rate * 100).toFixed(1);
+    gcdTip = document.createElement('div');
+    gcdTip.className = 'gcd-tooltip';
+    gcdTip.innerHTML = `DIP使用率: <span class="gcd-rate">${g.hit_count}/${g.total_groups} (${pct}%)</span>`;
+    document.body.appendChild(gcdTip);
+    const pos = e.renderedPosition || e.target.renderedPosition();
+    const container = cy.container().getBoundingClientRect();
+    gcdTip.style.left = (container.left + pos.x + 15) + 'px';
+    gcdTip.style.top = (container.top + pos.y - 30) + 'px';
+  });
+  cy.on('mouseout', 'node[level="expanded"]', function() {
+    if (gcdTip) { gcdTip.remove(); gcdTip = null; }
+  });
+
+  // 快捷键
+  document.onkeydown = function(e) {
+    const isInputTarget = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT';
+    const searchInput = document.getElementById('treeSearchInput');
+
+    // Ctrl/Cmd+F: 详情页 + 图谱 tab 下，劫持浏览器原生 Find，聚焦树搜索
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      const bar = document.getElementById('treeSearchBar');
+      if (bar && bar.style.display !== 'none') {
+        e.preventDefault();
+        searchInput && searchInput.focus();
+        searchInput && searchInput.select();
+        return;
+      }
+    }
+    // Esc: 清空搜索
+    if (e.key === 'Escape' && searchInput && document.activeElement === searchInput) {
+      e.preventDefault();
+      searchInput.value = '';
+      applyTreeSearch('');
+      searchInput.blur();
+      return;
+    }
+    // Enter / Shift+Enter: 在搜索框聚焦时上下导航
+    if (e.key === 'Enter' && document.activeElement === searchInput) {
+      e.preventDefault();
+      navigateTreeSearch(e.shiftKey ? -1 : 1);
+      return;
+    }
+    if (isInputTarget) return;
+    if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undoMgr.undo(); }
+    if (e.ctrlKey && (e.key === 'y' || (e.shiftKey && e.key === 'Z'))) { e.preventDefault(); undoMgr.redo(); }
+    if (e.key === '0' && !e.ctrlKey) { e.preventDefault(); cy.fit(undefined, 30); }
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); cy.zoom(cy.zoom() * 1.2); }
+    if (e.key === '-') { e.preventDefault(); cy.zoom(cy.zoom() / 1.2); }
+  };
+
+  // 绑定搜索条 UI
+  initTreeSearch();
+}
+
+// ============================================================
+// 树视图 Ctrl+F 搜索（末级节点 level="expanded"）
+// ============================================================
+function initTreeSearch() {
+  const input = document.getElementById('treeSearchInput');
+  const btnPrev = document.getElementById('treeSearchPrev');
+  const btnNext = document.getElementById('treeSearchNext');
+  const btnClear = document.getElementById('treeSearchClear');
+  if (!input) return;
+
+  // 重置状态
+  treeSearchState = { hits: [], idx: 0, query: '' };
+  input.value = '';
+  document.getElementById('treeSearchCount').textContent = '';
+
+  let debounceTimer = null;
+  input.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => applyTreeSearch(input.value.trim()), 100);
+  });
+
+  btnPrev.onclick = () => navigateTreeSearch(-1);
+  btnNext.onclick = () => navigateTreeSearch(1);
+  btnClear.onclick = () => {
+    input.value = '';
+    applyTreeSearch('');
+    input.blur();
+  };
+}
+
+function applyTreeSearch(query) {
+  if (!cy) return;
+  const countEl = document.getElementById('treeSearchCount');
+  const q = (query || '').toLowerCase();
+
+  // 清掉旧高亮
+  cy.nodes().removeClass('match-hit match-current match-dim');
+  cy.edges().removeClass('match-dim');
+
+  if (!q) {
+    treeSearchState = { hits: [], idx: 0, query: '' };
+    countEl.textContent = '';
+    return;
+  }
+
+  const hits = cy.nodes('[level="expanded"]').filter(n => {
+    const nd = nodeDataMap[n.id()] || {};
+    const exp = nd.expData || {};
+    const haystack = [
+      nd.name,
+      exp['展开名称'],
+      exp['医保核心编码'],
+      exp['医保核心名称'],
+      exp['医保综合编码'],
+      exp['医保综合名称'],
+      n.data('label'),
+    ].filter(Boolean).map(v => String(v).toLowerCase()).join(' | ');
+    return haystack.includes(q);
+  });
+
+  treeSearchState = { hits: hits.toArray(), idx: 0, query: q };
+
+  if (!hits.length) {
+    cy.nodes('[level="expanded"]').addClass('match-dim');
+    cy.edges().addClass('match-dim');
+    countEl.textContent = '0 / 0';
+    return;
+  }
+
+  hits.addClass('match-hit');
+  cy.nodes('[level="expanded"]').not(hits).addClass('match-dim');
+  cy.edges().addClass('match-dim');
+  // 命中节点的上游路径复原（保留可读性）
+  const preds = hits.predecessors();
+  preds.removeClass('match-dim');
+
+  updateCurrentSearchNode();
+  countEl.textContent = `1 / ${hits.length}`;
+}
+
+function navigateTreeSearch(direction) {
+  const s = treeSearchState;
+  if (!s.hits.length) return;
+  s.idx = (s.idx + direction + s.hits.length) % s.hits.length;
+  updateCurrentSearchNode();
+  const countEl = document.getElementById('treeSearchCount');
+  countEl.textContent = `${s.idx + 1} / ${s.hits.length}`;
+}
+
+function updateCurrentSearchNode() {
+  if (!cy) return;
+  cy.nodes('.match-current').removeClass('match-current');
+  const node = treeSearchState.hits[treeSearchState.idx];
+  if (!node) return;
+  node.addClass('match-current');
+  cy.animate({
+    fit: { eles: node, padding: 120 },
+  }, { duration: 250 });
+}
+
+function addTreatments(elements, phaseId, treatments, filter, nextId) {
+  for (const item of treatments) {
+    const treatName = item["治疗名称"] || "";
+    const treatId = nextId();
+    const shortName = treatName.length > 18 ? treatName.slice(0, 17) + "…" : treatName;
+    elements.push({ data: { id: treatId, label: shortName, level: 'treatment' } });
+    elements.push({ data: { source: phaseId, target: treatId } });
+    nodeDataMap[treatId] = { level: 'treatment', name: treatName, data: item };
+
+    for (const exp of item["展开项目"] || []) {
+      const score = exp["匹配置信度"] || 0;
+      const matched = exp["matched"] !== false && (exp["医保核心编码"] || "");
+
+      // 筛选
+      if (filter === 'high' && score < 80) continue;
+      if (filter === 'medium' && (score < 50 || score >= 80)) continue;
+      if (filter === 'low' && score >= 50) continue;
+
+      const expId = nextId();
+      const code = exp["医保核心编码"] || "";
+      const name = exp["展开名称"] || "";
+      const label = code ? `${name}\n${code} ${score.toFixed(0)}分` : `${name}\n${score.toFixed(0)}分`;
+
+      let confidence = 'unmatched';
+      if (!matched) confidence = 'unmatched';
+      else if (score >= 80) confidence = 'high';
+      else if (score >= 50) confidence = 'medium';
+      else confidence = 'low';
+
+      elements.push({ data: { id: expId, label, level: 'expanded', confidence } });
+      elements.push({ data: { source: treatId, target: expId } });
+      nodeDataMap[expId] = { level: 'expanded', name, expData: exp, parentTreatId: treatId };
+    }
+  }
+}
+
+// ============================================================
+// 右键菜单
+// ============================================================
+let ctxNode = null;
+function openCtxMenu(x, y, node) {
+  ctxNode = node;
+  const menu = document.getElementById('ctxMenu');
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+  menu.classList.add('open');
+}
+function closeCtxMenu() {
+  document.getElementById('ctxMenu').classList.remove('open');
+  ctxNode = null;
+}
+
+document.getElementById('ctx-add').addEventListener('click', () => {
+  const node = ctxNode;
+  if (!node) return;
+  closeCtxMenu();
+  openAddModal(node);
+});
+document.getElementById('ctx-edit').addEventListener('click', () => {
+  const node = ctxNode;
+  if (!node) return;
+  closeCtxMenu();
+  openEditModal(node);
+});
+document.getElementById('ctx-delete').addEventListener('click', () => {
+  const node = ctxNode;
+  if (!node) return;
+  closeCtxMenu();
+  deleteNode(node);
+});
+
+// ============================================================
+// 节点添加
+// ============================================================
+function openAddModal(parentNode) {
+  const parentData = nodeDataMap[parentNode.id()];
+  const level = parentData?.level;
+  const modal = document.getElementById('nodeModal');
+  const body = document.getElementById('nodeModalBody');
+
+  if (level === 'phase') {
+    // 添加治疗项
+    body.innerHTML = `
+      <h3>添加治疗项</h3>
+      <div class="form-group"><label>治疗名称</label><input id="f-name" type="text"></div>
+      <div class="form-group"><label>治疗类型</label>
+        <select id="f-type"><option>诊疗项目</option><option>药品</option></select>
+      </div>
+      <div class="form-group"><label>指南依据</label><textarea id="f-ref"></textarea></div>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="closeModal()">取消</button>
+        <button class="btn-ok" id="f-submit">添加</button>
+      </div>
+    `;
+    document.getElementById('f-submit').addEventListener('click', () => {
+      const name = document.getElementById('f-name').value.trim();
+      if (!name) return;
+      const treatId = 'n' + Date.now();
+      const addData = { id: treatId, label: name, level: 'treatment' };
+      undoMgr.execute({
+        doFn: () => {
+          cy.add([
+            { data: addData },
+            { data: { source: parentNode.id(), target: treatId } },
+          ]);
+          nodeDataMap[treatId] = { level: 'treatment', name };
+          cy.layout({ name: 'dagre', rankDir: 'LR', nodeSep: 20, rankSep: 60, padding: 30 }).run();
+        },
+        undoFn: () => {
+          cy.getElementById(treatId).remove();
+          delete nodeDataMap[treatId];
+        },
+      });
+      closeModal();
+      showToast('已添加治疗项');
+    });
+  } else if (level === 'treatment') {
+    // 添加展开项（含联想）
+    body.innerHTML = `
+      <h3>添加展开项</h3>
+      <div class="form-group"><label>展开名称</label>
+        <div class="suggest-wrap">
+          <input id="f-name" type="text" placeholder="输入名称搜索...">
+          <div class="suggest-list" id="f-suggest"></div>
+        </div>
+      </div>
+      <div class="form-group"><label>医保编码</label>
+        <div class="suggest-wrap">
+          <input id="f-code" type="text" placeholder="输入编码前缀搜索...">
+          <div class="suggest-list" id="f-code-suggest"></div>
+        </div>
+      </div>
+      <div class="form-group"><label>项目类别</label>
+        <select id="f-cat"><option>诊疗项目</option><option>药品</option></select>
+      </div>
+      <div class="form-group"><label>必要性</label>
+        <select id="f-nec"><option>核心</option><option>常规</option><option>可选</option></select>
+      </div>
+      <div class="form-group"><label>展开理由</label><textarea id="f-reason"></textarea></div>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="closeModal()">取消</button>
+        <button class="btn-ok" id="f-submit">添加</button>
+      </div>
+    `;
+    setupSuggest('f-name', 'f-suggest', 'name', 'f-code');
+    setupSuggest('f-code', 'f-code-suggest', 'code', 'f-name');
+    document.getElementById('f-submit').addEventListener('click', () => {
+      const name = document.getElementById('f-name').value.trim();
+      const code = document.getElementById('f-code').value.trim();
+      if (!name) return;
+      const expId = 'n' + Date.now();
+      const label = code ? `${name}\n${code}` : name;
+      const addData = { id: expId, label, level: 'expanded', confidence: code ? 'high' : 'unmatched' };
+      undoMgr.execute({
+        doFn: () => {
+          cy.add([
+            { data: addData },
+            { data: { source: parentNode.id(), target: expId } },
+          ]);
+          nodeDataMap[expId] = {
+            level: 'expanded', name,
+            expData: { "展开名称": name, "医保核心编码": code, "匹配置信度": code ? 80 : 0 },
+            parentTreatId: parentNode.id(),
+          };
+          cy.layout({ name: 'dagre', rankDir: 'LR', nodeSep: 20, rankSep: 60, padding: 30 }).run();
+        },
+        undoFn: () => {
+          cy.getElementById(expId).remove();
+          delete nodeDataMap[expId];
+        },
+      });
+      closeModal();
+      showToast('已添加展开项');
+    });
+  } else {
+    showToast('该层级不支持添加子节点');
+  }
+  modal.classList.add('open');
+}
+
+// ============================================================
+// 联想搜索
+// ============================================================
+function setupSuggest(inputId, listId, mode, otherInputId) {
+  const input = document.getElementById(inputId);
+  const list = document.getElementById(listId);
+  let debounceTimer;
+  let activeReqId = 0;   // 防止旧请求覆盖新结果
+
+  input.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(async () => {
+      const val = input.value.trim();
+      if (!val || val.length < 2) { list.classList.remove('open'); return; }
+
+      const reqId = ++activeReqId;
+      list.innerHTML = '<div class="suggest-item">搜索中...</div>';
+      list.classList.add('open');
+
+      const results = await searchCatalogAPI(val, mode, 20);
+      if (reqId !== activeReqId) return;  // 已过时
+
+      if (results.length === 0) {
+        list.innerHTML = '<div class="suggest-item">无匹配</div>';
+      } else {
+        list.innerHTML = results.map(r => {
+          const icdHint = r.icd_match
+            ? `<div style="font-size:10px;color:#ad6800;margin-top:2px">ICD映射: ${r.icd_match}</div>`
+            : "";
+          return `
+            <div class="suggest-item" data-code="${r.code}" data-name="${r.name}">
+              <span>${r.name}${icdHint}</span><span class="code">${r.code}</span>
+            </div>
+          `;
+        }).join('');
+        list.querySelectorAll('.suggest-item[data-code]').forEach(item => {
+          item.addEventListener('click', () => {
+            input.value = mode === 'code' ? item.dataset.code : item.dataset.name;
+            const other = document.getElementById(otherInputId);
+            if (other) other.value = mode === 'code' ? item.dataset.name : item.dataset.code;
+            list.classList.remove('open');
+          });
+        });
+      }
+      list.classList.add('open');
+    }, 200);
+  });
+
+  input.addEventListener('blur', () => setTimeout(() => list.classList.remove('open'), 200));
+}
+
+// ============================================================
+// 节点编辑
+// ============================================================
+function openEditModal(node) {
+  const nd = nodeDataMap[node.id()];
+  if (!nd) return;
+  const modal = document.getElementById('nodeModal');
+  const body = document.getElementById('nodeModalBody');
+
+  if (nd.level === 'expanded') {
+    const exp = nd.expData || {};
+    body.innerHTML = `
+      <h3>编辑展开项</h3>
+      <div class="form-group"><label>展开名称</label>
+        <div class="suggest-wrap">
+          <input id="f-name" type="text" value="${exp["展开名称"]||''}">
+          <div class="suggest-list" id="f-suggest"></div>
+        </div>
+      </div>
+      <div class="form-group"><label>医保编码</label>
+        <div class="suggest-wrap">
+          <input id="f-code" type="text" value="${exp["医保核心编码"]||''}">
+          <div class="suggest-list" id="f-code-suggest"></div>
+        </div>
+      </div>
+      <div class="form-group"><label>置信度</label><input id="f-conf" type="number" value="${exp["匹配置信度"]||0}" min="0" max="100"></div>
+      <div class="form-group"><label>必要性</label>
+        <select id="f-nec"><option ${exp["必要性"]==='核心'?'selected':''}>核心</option><option ${exp["必要性"]==='常规'?'selected':''}>常规</option><option ${exp["必要性"]==='可选'?'selected':''}>可选</option></select>
+      </div>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="closeModal()">取消</button>
+        <button class="btn-ok" id="f-submit">保存</button>
+      </div>
+    `;
+    setupSuggest('f-name', 'f-suggest', 'name', 'f-code');
+    setupSuggest('f-code', 'f-code-suggest', 'code', 'f-name');
+    document.getElementById('f-submit').addEventListener('click', () => {
+      const newName = document.getElementById('f-name').value.trim();
+      const newCode = document.getElementById('f-code').value.trim();
+      const newConf = parseFloat(document.getElementById('f-conf').value) || 0;
+      const oldLabel = node.data('label');
+      const oldConf = node.data('confidence');
+      const oldExpData = { ...nd.expData };
+      const newLabel = newCode ? `${newName}\n${newCode} ${newConf.toFixed(0)}分` : `${newName}\n${newConf.toFixed(0)}分`;
+      let confidence = 'unmatched';
+      if (!newCode) confidence = 'unmatched';
+      else if (newConf >= 80) confidence = 'high';
+      else if (newConf >= 50) confidence = 'medium';
+      else confidence = 'low';
+
+      undoMgr.execute({
+        doFn: () => {
+          node.data('label', newLabel);
+          node.data('confidence', confidence);
+          nd.name = newName;
+          nd.expData = { ...nd.expData, "展开名称": newName, "医保核心编码": newCode, "匹配置信度": newConf };
+        },
+        undoFn: () => {
+          node.data('label', oldLabel);
+          node.data('confidence', oldConf);
+          nd.name = oldExpData["展开名称"] || "";
+          nd.expData = oldExpData;
+        },
+      });
+      closeModal();
+      showToast('已更新');
+    });
+  } else if (nd.level === 'treatment') {
+    body.innerHTML = `
+      <h3>编辑治疗项</h3>
+      <div class="form-group"><label>治疗名称</label><input id="f-name" type="text" value="${nd.name||''}"></div>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="closeModal()">取消</button>
+        <button class="btn-ok" id="f-submit">保存</button>
+      </div>
+    `;
+    document.getElementById('f-submit').addEventListener('click', () => {
+      const newName = document.getElementById('f-name').value.trim();
+      if (!newName) return;
+      const oldLabel = node.data('label');
+      const oldName = nd.name;
+      undoMgr.execute({
+        doFn: () => { node.data('label', newName); nd.name = newName; },
+        undoFn: () => { node.data('label', oldLabel); nd.name = oldName; },
+      });
+      closeModal();
+      showToast('已更新');
+    });
+  }
+  modal.classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('nodeModal').classList.remove('open');
+}
+
+// ============================================================
+// 节点删除（含级联确认）
+// ============================================================
+function deleteNode(node) {
+  const nd = nodeDataMap[node.id()];
+  if (!nd) return;
+
+  // 收集所有后代
+  const descendants = node.successors().nodes();
+  const totalRemove = descendants.length + 1;
+
+  if (totalRemove > 1) {
+    if (!confirm(`确认删除？将同时移除 ${descendants.length} 个子节点`)) return;
+  }
+
+  // 保存删除前的数据用于撤销
+  const removedEles = node.union(node.connectedEdges()).union(descendants).union(descendants.connectedEdges());
+  const removedJson = removedEles.jsons();
+
+  undoMgr.execute({
+    doFn: () => {
+      removedEles.remove();
+    },
+    undoFn: () => {
+      cy.add(removedJson);
+      cy.layout({ name: 'dagre', rankDir: 'LR', nodeSep: 20, rankSep: 60, padding: 30 }).run();
+    },
+  });
+  showToast(`已删除 ${totalRemove} 个节点`);
+}
+
+// ============================================================
+// 溯源面板
+// ============================================================
+function openTrace(item) {
+  const title = document.getElementById("traceTitle");
+  const body = document.getElementById("traceBody");
+  title.textContent = `编码溯源: ${item["展开名称"] || ""}`;
+
+  const trace = item["编码溯源"];
+  const matchSource = item["匹配来源"] || "core";
+  const icdCodes = item["ICD编码列表"] || [];
+  const icdNames = item["ICD名称列表"] || [];
+
+  // ICD 映射路径块（仅 match_source === "icd" 时高亮显示）
+  let icdPathHtml = "";
+  if (matchSource === "icd") {
+    icdPathHtml = `
+      <div style="background:#fffbe6;border:1px solid #ffe58f;border-radius:6px;padding:8px 10px;margin-bottom:8px">
+        <p style="margin:0;font-size:12px;color:#ad6800;font-weight:600">ICD 映射匹配</p>
+        <p style="margin:4px 0 0;font-size:12px;color:#666">
+          通过 ICD 名称匹配 → 医保核心码 <code>${item["医保核心编码"] || ""}</code> ${item["医保核心名称"] || ""}
+        </p>
+      </div>
+    `;
+  }
+
+  // ICD 名称列表（折叠显示，所有结果都有）
+  let icdListHtml = "";
+  if (icdNames.length > 0) {
+    const icdItems = icdNames.map((n, i) => `<li style="font-size:12px;color:#666">${icdCodes[i] || ""} ${n}</li>`).join("");
+    icdListHtml = `
+      <details style="margin-bottom:8px">
+        <summary style="font-size:12px;color:var(--primary);cursor:pointer">ICD 映射 (${icdNames.length})</summary>
+        <ul style="margin:4px 0 0;padding-left:16px;list-style:disc">${icdItems}</ul>
+      </details>
+    `;
+  }
+
+  const metaHtml = `
+    <div class="trace-meta">
+      <p><strong>展开名称:</strong> ${item["展开名称"] || ""}</p>
+      <p><strong>医保编码:</strong> <code>${item["医保核心编码"] || ""}</code></p>
+      <p><strong>医保名称:</strong> ${item["医保核心名称"] || ""}</p>
+      <p><strong>置信度:</strong> ${(item["匹配置信度"] || 0).toFixed(1)}</p>
+      ${item["项目类别"] ? `<p><strong>类别:</strong> ${item["项目类别"]}</p>` : ""}
+      ${item["必要性"] ? `<p><strong>必要性:</strong> ${item["必要性"]}</p>` : ""}
+      ${item["展开理由"] ? `<p><strong>展开理由:</strong> ${item["展开理由"]}</p>` : ""}
+    </div>
+    ${icdPathHtml}
+    ${icdListHtml}
+  `;
+
+  if (!trace) {
+    body.innerHTML = metaHtml + `<p style="color:var(--text-light)">暂无编码溯源数据。</p>`;
+  } else {
+    const source = trace["目录来源"] || "";
+    const prefix = trace["编码前缀"] || "";
+    const nearby = trace["附近编码"] || [];
+    const sourceTag = source === "svc_all"
+      ? '<span class="tag svc">诊疗目录</span>'
+      : '<span class="tag med">药品目录</span>';
+    let listHtml = nearby.map(c => {
+      const icdMapping = c["ICD映射"] || [];
+      const icdStr = icdMapping.length > 0
+        ? `<br><span style="font-size:10px;color:#ad6800">ICD: ${icdMapping.join(", ")}</span>`
+        : "";
+      return `
+        <li class="${c["当前匹配"] ? 'current' : ''}">
+          <span>${c["名称"] || ""}${c["当前匹配"] ? " ← 当前" : ""}${icdStr}</span>
+          <span class="code">${c["编码"] || ""}</span>
+        </li>
+      `;
+    }).join("");
+    body.innerHTML = metaHtml + `
+      <p style="margin-bottom:6px">${sourceTag}<span class="tag svc">前缀: ${prefix}</span></p>
+      <p style="font-size:12px;color:var(--text-light);margin-bottom:6px">同分类编码 (${nearby.length} 条):</p>
+      <ul class="trace-code-list">${listHtml}</ul>
+    `;
+  }
+  document.getElementById("tracePanel").classList.add("open");
+}
+
+function closeTrace() {
+  document.getElementById("tracePanel").classList.remove("open");
+}
+
+// ============================================================
+// 保存 + 同步（含乐观锁 + 认证）
+// ============================================================
+async function saveGraph() {
+  if (!currentGuide || !currentData) return;
+  try {
+    const resp = await apiFetch(`${API_BASE}/api/graph/save`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        disease: currentGuide.disease,
+        graph_data: currentData,
+        guide_name: currentGuide.guide_name || currentGuide.name || '',
+        expected_version: currentVersion || null,
+      }),
+    });
+    if (resp.status === 409) {
+      const data = await resp.json();
+      showToast(data.detail || '该指南已被其他人修改，请刷新后重试', 4000);
+      return;
+    }
+    const data = await resp.json();
+    if (data.status === 'ok') {
+      currentVersion = data.version;
+      // 后端会异步重建医保层级，清掉前端缓存，下次切 tab 强制重拉
+      cachedInsRows = null;
+      const insContainer = document.getElementById('insTableContainer');
+      if (insContainer) insContainer.innerHTML = '';
+      showToast('保存成功');
+    } else {
+      showToast('保存失败');
+    }
+  } catch (e) {
+    showToast(`保存失败: ${e.message}`);
+  }
+}
+
+async function syncNeo4j() {
+  if (!currentGuide || !currentData) return;
+  try {
+    showToast('同步中...');
+    const resp = await apiFetch(`${API_BASE}/api/neo4j/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ disease: currentGuide.disease, graph_data: currentData }),
+    });
+    const data = await resp.json();
+    if (data.status === 'ok') {
+      showToast(`同步成功: ${data.nodes} 节点, ${data.edges} 边`);
+    } else {
+      showToast(`同步失败: ${data.detail || '未知错误'}`);
+    }
+  } catch (e) {
+    showToast(`同步失败: ${e.message}`);
+  }
+}
+
+// 全局注册一次——点击页面任意位置关闭右键菜单
+document.addEventListener('click', closeCtxMenu);
+
+// ============================================================
+// 启动
+// ============================================================
+document.addEventListener("DOMContentLoaded", () => {
+  // 检查登录状态
+  if (getToken()) {
+    showMain();
+    route();
+  } else {
+    showLogin();
+  }
+});
+</script>
+</body>
+</html>

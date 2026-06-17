@@ -1,0 +1,113 @@
+# ── Python ──
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ── 虚拟环境 ──
+.venv/
+venv/
+env/
+.python-version-local
+
+# ── 敏感信息（永远不入库）──
+.env
+.env.*
+!.env.template
+!**/.env.template
+src/.env
+src/.env.*
+!src/.env.template
+# 含明文凭据（SSH/DB/Neo4j/API key）的一次性运维脚本
+/deploy_remote.py
+/finalize.py
+/ds_api
+/ssh_test.py
+/fix_odbc*.py
+
+# ── 模型缓存（每台机器自行下载）──
+src/cache/
+models/
+**/hf_cache/
+*.safetensors
+*.onnx
+*.bin
+*.pt
+*.pth
+
+# ── 大数据（按需自备 / 从 Zadig/data 静态拷贝）──
+# GCD 4593 个 DIP 路径 JSON（~327MB），仅保留小体积索引
+src/base_db/gcd/routes/
+# Excel 临时锁文件
+~$*.xls
+~$*.xlsx
+
+# ── 输入 PDF（指南原件，体积大，可自备）──
+src/pdf_file/
+src/pdf_source/
+*.pdf
+
+# ── 流水线产物 / 抽取产物 ──
+result/
+pdf_result/
+src/result/
+src/pdf_result/
+src/knowledge_file/
+src/_tmp_cols.json
+/_tmp_cols.json
+
+# ── 旧「医学文献检索 / 知识抽取」实验代码（非 GdParse v3.10 核心流水线）──
+medical_retrievers/
+src/retrievers/
+src/main/
+src/dual_knowledge_system.py
+src/knowledge_extractor.py
+src/structured_knowledge_extractor.py
+/extract_knowledge.py
+/extract_structured_knowledge.py
+/run_knowledge_extraction.py
+/run_lujing_knowledge.py
+/run_retrieval_only.py
+/KNOWLEDGE_EXTRACTION.md
+/baichuanm3_expansion.txt
+
+# ── 日志 ──
+logs/
+*.log
+
+# ── 部署产物 ──
+dist/
+build/
+*.tar.gz
+*.zip
+gdparse-deploy-*/
+
+# ── IDE / 编辑器 / 本地工具 ──
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+.claude/
+
+# ── 调试 / 临时文件 ──
+search_results/
+output/
+debug/
+调试/
+输出/
+*.tmp
+log*.txt
+context.txt
+/troubleshooting
+
+# ── uv：uv.lock 入库（跨平台可复现），.venv 不入库 ──
+
+# ── OpenSpec：保留 ──
+!openspec/

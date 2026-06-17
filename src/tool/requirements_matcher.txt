@@ -1,0 +1,15 @@
+# 治疗名称智能匹配器依赖
+# 安装命令: pip install -r requirements_matcher.txt
+
+# 必需依赖
+pandas>=1.3.0
+numpy>=1.21.0
+
+# 向量检索（推荐）
+faiss-cpu>=1.7.0
+
+# 语义嵌入模型
+sentence-transformers>=2.2.0
+
+# scikit-learn用于备用搜索
+scikit-learn>=1.0.0

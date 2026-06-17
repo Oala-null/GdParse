@@ -1,0 +1,27 @@
+[Unit]
+Description=GdParse v3.3 指南解析工作站
+After=network.target neo4j.service
+Wants=neo4j.service
+
+[Service]
+Type=simple
+User=admin2
+Group=admin2
+WorkingDirectory=/opt/gdparse/src
+Environment="PATH=/opt/gdparse/venv/bin:/usr/local/bin:/usr/bin"
+EnvironmentFile=/opt/gdparse/.env
+ExecStart=/opt/gdparse/venv/bin/gunicorn api.main:app \
+  -w 4 \
+  -k uvicorn.workers.UvicornWorker \
+  -b 0.0.0.0:8889 \
+  --access-logfile /opt/gdparse/logs/access.log \
+  --error-logfile /opt/gdparse/logs/error.log \
+  --timeout 7200 \
+  --graceful-timeout 7200
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

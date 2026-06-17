@@ -1,0 +1,51 @@
+# ============================================================
+# GdParse 指南解析工作站 — 依赖列表
+# ⚠️ 自 v3.8 起，依赖管理已迁移到 pyproject.toml + uv.lock
+# 本文件仅作为兼容过渡保留（旧脚本 / 生产 venv 仍可用）
+# 新增依赖请改 pyproject.toml，不要改这里
+# 详见 docs/01_onboarding_windows.md / 01b_onboarding_mac.md
+# ============================================================
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+python-multipart>=0.0.6
+
+# 数据库
+sqlalchemy>=2.0
+pyodbc>=5.0
+
+# 认证
+pyjwt>=2.8.0
+passlib[bcrypt]>=1.7.4
+
+# 联网搜索
+tavily-python>=0.3.0
+
+# Neo4j
+neo4j>=5.0
+
+# 数据处理
+openpyxl>=3.1.0
+pandas>=2.0
+
+# 向量检索（流水线用）
+# torch
+# transformers
+# sentence-transformers
+
+# LLM API
+openai>=1.0
+
+# PDF 提取
+pdfplumber>=0.11
+PyMuPDF>=1.24.0
+paddlepaddle>=2.6.0,<3.0
+paddleocr>=2.8.0,<3.0
+
+# 环境变量
+python-dotenv>=1.0
+
+# 生产部署（gunicorn 多 worker）
+gunicorn>=21.2.0
+
+# bcrypt 兼容性（4.1+ 与 passlib 不兼容）
+bcrypt==4.0.1

@@ -1,0 +1,18 @@
+1.药品编码匹配错误。
+2.核心码变综合码
+3.[适用人群细化说明] 更换为综合码说明
+4.实施级别按照综合码调整
+
+
+bert
+话题工程
+
+
+  选择2：继续安装完整版（推荐）
+
+  安装 sentence-transformers 到 D:\AI\config：
+
+  set TMP=D:\AI\tmp
+  set TEMP=D:\AI\tmp
+  pip install --target=D:\AI\config sentence-transformers 
+  transformers torch
